@@ -1,4 +1,6 @@
-const fs=require('fs');const lib=fs.readFileSync('node_modules/mqtt/dist/mqtt.min.js','utf8');
+// Inlines the mqtt.js browser bundle into src/game.html and writes ../index.html (the page GitHub Pages serves).
+const fs=require('fs'),path=require('path');const root=path.join(__dirname,'..');
+const lib=fs.readFileSync(path.join(root,'node_modules/mqtt/dist/mqtt.min.js'),'utf8');
 if(lib.includes('</script'))throw new Error('script close in lib');
-const out=fs.readFileSync('src.html','utf8').replace('/*MQTT*/',()=>lib);
-fs.mkdirSync('out',{recursive:true});fs.writeFileSync('out/index.html',out);console.log('built',out.length);
+const out=fs.readFileSync(path.join(__dirname,'game.html'),'utf8').replace('/*MQTT*/',()=>lib);
+fs.writeFileSync(path.join(root,'index.html'),out);console.log('built',out.length);
