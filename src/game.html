@@ -271,6 +271,34 @@ header::after{content:"";position:absolute;left:0;right:0;bottom:-6px;height:32p
 .vt{display:flex;align-items:center;gap:7px;margin-top:3px}
 .vt .rej{font-size:8.5px;letter-spacing:1.2px}
 .vt .pips span{width:17px;height:17px;font-size:9.5px}
+.talk{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.talk input{flex:1 1 150px;padding:10px 12px;font-size:16px;min-width:0}
+.talk .btn{padding:9px 16px;min-height:44px}
+.chip.on{border-color:var(--gold);color:var(--gold)}
+.bub{position:absolute;bottom:calc(100% + 4px);left:50%;transform:translateX(-50%);background:#fff8e3;color:#2a1c0c;border-radius:12px;padding:6px 10px;font-size:13px;line-height:1.25;width:max-content;max-width:150px;z-index:6;box-shadow:0 4px 14px rgba(0,0,0,.5),0 0 0 2px var(--gold);animation:pop .25s;text-align:left;white-space:normal}
+.bub.l{left:-4px;transform:none} .bub.r{left:auto;right:-4px;transform:none}
+/* full-screen 3D takeovers */
+#cine{position:fixed;inset:0;z-index:15;pointer-events:none;overflow:hidden;display:grid;place-items:center;perspective:900px;--tone:#d9a441}
+#cine.out{animation:cineout .4s forwards}
+@keyframes cineout{to{opacity:0}}
+#cine .dim{position:absolute;inset:0;background:radial-gradient(circle,rgba(20,8,30,.6),rgba(4,2,10,.95))}
+#cine .rays{position:absolute;left:50%;top:50%;width:240vmax;height:240vmax;margin:-120vmax 0 0 -120vmax;background:repeating-conic-gradient(var(--tone) 0 1.4deg,transparent 1.4deg 6.5deg);-webkit-mask:radial-gradient(circle,transparent 7%,#000 32%);mask:radial-gradient(circle,transparent 7%,#000 32%);opacity:.5;animation:spin 14s linear infinite}
+#cine .rays.b{animation-duration:23s;animation-direction:reverse;opacity:.25;background:repeating-conic-gradient(#fff 0 .6deg,transparent .6deg 11deg)}
+#cine .bar{position:absolute;left:0;right:0;height:9vh;background:#000;animation:barin .35s both}
+#cine .bar.t{top:0;transform-origin:top} #cine .bar.b{bottom:0;transform-origin:bottom}
+@keyframes barin{from{transform:scaleY(0)}}
+#cine .flash{position:absolute;inset:0;background:#fff;animation:flash .55s forwards}
+@keyframes flash{from{opacity:.95}to{opacity:0}}
+#cine .stage{position:relative;display:flex;flex-direction:column;align-items:center;gap:26px;transform-style:preserve-3d;padding:0 16px}
+#cine .spin3{transform-style:preserve-3d;animation:summon 1.15s cubic-bezier(.2,.9,.2,1) both}
+#cine .kcard{width:150px;height:212px;border-radius:14px;display:grid;place-items:center;font-size:96px;color:#fff;background:linear-gradient(160deg,var(--c1),var(--c2));box-shadow:inset 0 0 0 4px rgba(255,255,255,.7),inset 0 0 0 8px rgba(0,0,0,.3),0 0 70px var(--tone),0 0 160px var(--tone);animation:hover3 2.6s 1.15s ease-in-out infinite alternate}
+@keyframes summon{0%{transform:translateZ(-1800px) rotateY(1080deg) rotateX(55deg);opacity:0}15%{opacity:1}72%{transform:translateZ(230px) rotateY(0) rotateX(-8deg)}100%{transform:translateZ(0) rotateY(0) rotateX(0)}}
+@keyframes hover3{from{transform:rotateY(-22deg) rotateX(7deg)}to{transform:rotateY(22deg) rotateX(-7deg)}}
+#cine .ttl{font:400 clamp(36px,12vw,72px)/.95 var(--display);color:#fff;text-align:center;text-shadow:0 0 26px var(--tone),0 0 60px var(--tone),0 5px 0 #000;animation:slam .5s .8s cubic-bezier(.2,1.5,.4,1) both;text-wrap:balance}
+@keyframes slam{from{transform:skewY(-5deg) scale(3.6);opacity:0}to{transform:skewY(-5deg) scale(1);opacity:1}}
+#cine .sub{font:italic 19px/1.3 var(--flavor);color:#ffe7b0;text-align:center;animation:pop .4s 1.25s both;text-shadow:0 2px 6px #000}
+.sheet{perspective:900px}
+.rolecard{animation:summon 1.05s cubic-bezier(.2,.9,.2,1) both}
 .hero{background:linear-gradient(180deg,#ffe29a,#f59a1b 70%,#c8501c);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 3px 0 #5a1730)}
 </style>
 </head>
@@ -298,11 +326,13 @@ header::after{content:"";position:absolute;left:0;right:0;bottom:-6px;height:32p
   <section id="game" hidden>
     <div class="table" id="table"><div class="felt"><div class="bd"><h2 id="cH"></h2><div class="quests" id="quests"></div><div class="vt"><span class="rej">Vote track</span><div class="pips" id="pips"></div></div><p id="cP"></p></div></div></div>
     <div id="panel"></div>
+    <div class="talk" id="talk"><input type="text" id="sayIn" maxlength="140" placeholder="Say something to the table" aria-label="Say something to the table" autocomplete="off"><button class="btn" id="sayBtn">Say</button><button class="chip" id="micBtn" hidden>Mic off</button><button class="chip" id="voiceBtn">Bot voices off</button></div>
     <details id="log" hidden><summary>Vote log</summary><ol id="logList"></ol></details>
   </section>
   <footer class="foot"><button class="chip" id="fbBtn">Feedback chat</button></footer>
 </div>
 <div id="veil" class="veil" hidden></div>
+<div id="cine" hidden aria-hidden="true"></div>
 <canvas id="fx" aria-hidden="true"></canvas>
 
 <script>/*MQTT*/</script>
@@ -405,6 +435,12 @@ let draft = [], draftStep = -1, killPick = null, showSecrets = true;
 let seenGame = -1, seenHist = 0, seenQuests = 0, seenEnd = false;
 const reveals = []; let revealing = false, modal = null;
 let lookTimer = null, notFound = false;
+let mySay = null, lastSay = {}, seenSay = null, talkSus = {}, voices = false, listening = false, rec = null;
+const botPlan = new Set();
+const BOT_NAMES = ["Arjun","Meera","Kabir","Tara","Vikram","Leela","Rohan","Asha","Kiran"];
+const isBot = id => !!(S && S.players.some(p => p.id === id && p.bot));
+const isEvil = id => ROLES[secret.roles[id]].side === "evil";
+const pick = a => a[Math.floor(Math.random() * a.length)];
 
 async function ensureMe(){
   if (!me || !me.id) me = {id: rid(10), name: ""};
@@ -422,7 +458,7 @@ const isLocal = id => !!(S && S.players.some(p => p.id === id && p.local));
 const actOf = id => { if (!S) return null;
   if (isLocal(id) && !isHost()) return (S.done || []).includes(id) ? {s: S.step, g: S.gameNo, kind: S.phase} : null;
   const a = isLocal(id) ? localActs[id] : id === me.id ? myAct : (P[id] && P[id].act); return a && a.s === S.step && a.g === S.gameNo ? a : null; };
-const iRun = id => id === me.id || (isHost() && isLocal(id));   // seats this device acts for
+const iRun = id => id === me.id || (isHost() && isLocal(id) && !isBot(id));   // seats this device acts for
 const readAct = async (id, a) => isLocal(id) ? a : await unseal(a.box, me.keys && me.keys.priv, P[id].pub);
 function seesOf(id, roles, ids){ const r = roles[id], side = x => ROLES[roles[x]].side;
   if (r === "merlin") return ids.filter(x => side(x) === "evil" && roles[x] !== "mordred");
@@ -437,14 +473,14 @@ const shownTeam = () => { if (!S) return []; if (S.phase === "propose"){ if (iRu
 
 /* ---------- network ---------- */
 function send(topic, obj, retain){ if (client) client.publish(base() + "/" + topic, typeof obj === "string" ? obj : JSON.stringify(obj), {qos:1, retain: !!retain}); }
-function announce(){ if (!room) return; const m = {id: me.id, name: me.name, pub: me.keys && me.keys.pub, jt: me.jt, in: !me.watch, act: myAct}; P[me.id] = m; send("p/" + me.id, m, true); }
+function announce(){ if (!room) return; const m = {id: me.id, name: me.name, pub: me.keys && me.keys.pub, jt: me.jt, in: !me.watch, act: myAct, say: mySay}; P[me.id] = m; send("p/" + me.id, m, true); }
 let pubTimer = null;
 function pubState(){
   S.v++;
   S.done = S.players.filter(p => p.local && (S.phase === "vote" || S.phase === "quest") && actOf(p.id)).map(p => p.id);
   S.ldraft = S.phase === "propose" && isLocal(leaderId()) ? draft.slice() : [];
   store.set("avalon:host:" + room, {S, secret, kicked, localActs});
-  send("state", S, true); onState();
+  send("state", S, true); onState(); botTick();
 }
 function connect(code, timeoutMs){
   return new Promise((resolve, reject) => {
@@ -480,7 +516,9 @@ function onMessage(topic, text){
     S = m; notFound = false; clearTimeout(lookTimer); onState();
   } else if (kind === "p"){
     if (id === me.id || m.id !== id) return;
-    P[id] = m; if (isHost()) tick(); render();
+    P[id] = m;
+    if (isHost() && m.say && m.say.n !== lastSay[id]){ const fresh = lastSay[id] !== undefined || Math.abs(Date.now() - m.say.n) < 60000; lastSay[id] = m.say.n; if (fresh && m.say.t) hostHear(id, String(m.say.t).slice(0, 140)); }
+    if (isHost()) tick(); render();
   } else if (kind === "hello"){
     if (isHost() && !pubTimer) pubTimer = setTimeout(() => { pubTimer = null; send("state", S, true); }, 300);
   }
@@ -606,7 +644,7 @@ async function startGame(){
   S.players.forEach((p, i) => roles[p.id] = deck[i]);
   const ids = S.players.map(p => p.id), deal = {};
   for (const id of ids) if (!isLocal(id)) deal[id] = await seal({g: S.gameNo + 1, role: roles[id], sees: seesOf(id, roles, ids)}, me.keys && me.keys.priv, P[id].pub);
-  secret = {roles};
+  secret = {roles}; talkSus = {}; botPlan.clear();
   Object.assign(S, {gameNo: S.gameNo + 1, deal, li: crypto.getRandomValues(new Uint8Array(1))[0] % n, q: 0, rejects: 0, team: [], quests: [], hist: [], end: null, phase: "propose", step: S.step + 1});
   pubState();
 }
@@ -634,6 +672,9 @@ async function onState(){
     if (d && d.g === S.gameNo){ const fresh = !myDeal; myDeal = d; if (S.phase === "propose" && S.hist.length === 0 && !S.quests.length && fresh) reveals.unshift({t: "role"}); }
   }
   render(); nextReveal();
+  const says = S.say || [];
+  if (seenSay === null) seenSay = says.reduce((m, x) => Math.max(m, x.n), 0);
+  else for (const x of says) if (x.n > seenSay){ seenSay = x.n; bubble(x.id, x.t); }
 }
 
 /* ---------- rendering ---------- */
@@ -686,7 +727,7 @@ function render(){
     el.querySelector(".ini").textContent = (p.name || "?").trim().charAt(0).toUpperCase();
     el.querySelector(".nm").textContent = p.name;
     el.querySelector(".know").textContent = known ? (myDeal.role === "percival" ? "M?" : "evil") : "";
-    el.querySelector(".sub").textContent = role ? ROLES[role].n : p.id === S.host && !playing ? "host" : p.local ? "at the table" : online[p.id] === false ? "away" : p.id === me.id ? "you" : "";
+    el.querySelector(".sub").textContent = role ? ROLES[role].n : p.id === S.host && !playing ? "host" : p.bot ? "bot" : p.local ? "at the table" : online[p.id] === false ? "away" : p.id === me.id ? "you" : "";
     el.disabled = !can; el.setAttribute("aria-pressed", team.includes(p.id) ? "true" : "false");
   });
   for (const [id, el] of seatEls) if (!live.has(id)){ el.remove(); seatEls.delete(id); }
@@ -706,13 +747,13 @@ function centre(){
 }
 // the Assassin seat this device acts for, if any
 function killer(){ if (!S || S.phase !== "assassin") return null; if (myDeal && myDeal.role === "assassin") return me.id;
-  if (isHost() && secret) return S.players.map(p => p.id).find(id => isLocal(id) && secret.roles[id] === "assassin") || null; return null; }
+  if (isHost() && secret) return S.players.map(p => p.id).find(id => isLocal(id) && !isBot(id) && secret.roles[id] === "assassin") || null; return null; }
 function doAct(id, a){ if (id === me.id) act(a); else localAct(id, a); }
 function seatClick(id){
   if (S.phase === "propose" && iRun(leaderId())){ const a = actOf(leaderId()); if (a && a.kind === "propose") return; toggleDraft(id); }
   else if (killer() && id !== killer()){ killPick = id; render(); }
 }
-function setPanel(sig, build){ const loc = S && isHost() ? S.players.filter(p => p.local) : [];
+function setPanel(sig, build){ const loc = S && isHost() ? S.players.filter(p => p.local && !p.bot) : [];
   if (loc.length) sig += "|T" + JSON.stringify([S.done, loc.map(p => localActs[p.id] && localActs[p.id].s === S.step && localActs[p.id].v)]);
   if (sig === panelSig) return; panelSig = sig; const p = $("#panel"); p.replaceChildren(...build().concat(loc.length ? tableBlock(loc) : []).flat().filter(Boolean)); p.style.animation = "none"; p.offsetWidth; p.style.animation = ""; }
 function inviteBox(){ const inp = h("input", {type: "text", readonly: true, id: "linkIn", value: location.href, "aria-label": "Invite link", onfocus: e => e.target.select()});
@@ -733,6 +774,7 @@ function renderPanel(){
       host && h("button", {class: "btn primary", disabled: !!prob, onclick: startGame}, prob || "Deal the roles"),
       host && h("p", null, "Keep this tab open while you play: your browser runs the table."),
       host && h("div", null, h("label", {for: "seatIn"}, "Someone in the room without a phone?"), h("div", {class: "linkbox"}, h("input", {type: "text", id: "seatIn", maxlength: 14, placeholder: "Their name", onkeydown: e => { if (e.key === "Enter") addSeat(); }}), h("button", {class: "btn", disabled: n >= 10, onclick: addSeat}, "Seat them"))),
+      host && h("button", {class: "btn", disabled: n >= 10, onclick: addBot}, "Add a bot player"),
       host && n > 1 && h("details", null, h("summary", null, "Remove a player"), h("div", {class: "row", style: "margin-top:8px"}, S.players.filter(p => p.id !== me.id).map(p => h("button", {class: "btn ghost", onclick: () => hostDo(() => { kicked[p.id] = Date.now(); S.players = S.players.filter(x => x.id !== p.id); })}, p.name))))
     ]);
   }
@@ -875,9 +917,85 @@ const FX = (() => {
 })();
 window.FX = FX;
 
+/* ---------- talking: chat bubbles, bot voices, the mic ---------- */
+function bubble(id, text){ const el = seatEls.get(id); if (!el) return; const old = el.querySelector(".bub"); if (old) old.remove();
+  const x = parseFloat(el.style.left), b = h("span", {class: "bub" + (x < 28 ? " l" : x > 72 ? " r" : "")}, text); el.append(b); setTimeout(() => b.remove(), 3800 + text.length * 45);
+  if (voices && isBot(id) && window.speechSynthesis){ try{ const u = new SpeechSynthesisUtterance(text); let hsh = 0; for (const ch of id) hsh = (hsh * 31 + ch.charCodeAt(0)) % 997;
+    const vs = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang)), ind = vs.filter(v => /IN$/i.test(v.lang)), pool = ind.length ? ind : vs; if (pool.length) u.voice = pool[hsh % pool.length];
+    u.pitch = .7 + (hsh % 8) / 10; u.rate = 1.05; speechSynthesis.speak(u); }catch(e){} } }
+function pushSay(id, t){ S.say = (S.say || []).slice(-5).concat({id, t, n: Date.now() + Math.random()}); }
+function hostHear(id, text){ if (!isHost()) return; pushSay(id, text); pubState(); botsReact(id, text); }
+function sendSay(text){ text = String(text || "").trim().slice(0, 140); if (!text || !S) return; if (isHost()) hostHear(me.id, text); else { mySay = {n: Date.now(), t: text}; announce(); } }
+$("#sayBtn").onclick = () => { const i = $("#sayIn"); sendSay(i.value); i.value = ""; };
+$("#sayIn").addEventListener("keydown", e => { if (e.key === "Enter") $("#sayBtn").click(); });
+$("#voiceBtn").onclick = e => { voices = !voices; e.target.textContent = voices ? "Bot voices on" : "Bot voices off"; e.target.classList.toggle("on", voices); if (voices && window.speechSynthesis){ try{ speechSynthesis.speak(new SpeechSynthesisUtterance(" ")); }catch(x){} } };
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (SR){ const mb = $("#micBtn"); mb.hidden = false; let quietUntil = 0;
+  const show = () => { mb.textContent = listening ? "Mic on" : "Mic off"; mb.classList.toggle("on", listening); };
+  mb.onclick = () => { listening = !listening; show();
+    if (!listening){ try{ rec && rec.stop(); }catch(e){} return; }
+    rec = new SR(); rec.continuous = true; rec.interimResults = false; rec.lang = "en-US";
+    rec.onresult = e => { if (window.speechSynthesis && speechSynthesis.speaking) quietUntil = Date.now() + 1500; for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal && Date.now() > quietUntil) sendSay(e.results[i][0].transcript); };
+    rec.onerror = e => { if (e.error === "not-allowed" || e.error === "service-not-allowed"){ listening = false; show(); } };
+    rec.onend = () => { if (listening) try{ rec.start(); }catch(e){} };
+    try{ rec.start(); }catch(e){ listening = false; show(); } }; }
+
+/* ---------- bots: rule-based players the host's browser runs ---------- */
+function susMap(viewer){ const r = secret.roles, m = {}; S.players.forEach(p => m[p.id] = 0);
+  S.quests.forEach(q => q.team.forEach(t => m[t] += q.ok ? -.25 : q.fails / q.team.length + .15));
+  if (!isEvil(viewer)) for (const id in talkSus) if (id in m) m[id] += talkSus[id];
+  if (r[viewer] === "merlin") S.players.forEach(p => { if (isEvil(p.id) && r[p.id] !== "mordred") m[p.id] += 3; });
+  if (isEvil(viewer) && r[viewer] !== "oberon") S.players.forEach(p => { if (isEvil(p.id) && r[p.id] !== "oberon") m[p.id] -= 1; });
+  m[viewer] = -9; return m; }
+function botTick(){ if (!isHost() || !secret || !S) return; const st = S.step, ph = S.phase;
+  for (const p of S.players){ if (!p.bot) continue; const key = S.gameNo + ":" + st + ":" + p.id; if (botPlan.has(key)) continue;
+    const need = ph === "propose" ? leaderId() === p.id : ph === "vote" ? true : ph === "quest" ? S.team.includes(p.id) : ph === "assassin" ? secret.roles[p.id] === "assassin" : false;
+    if (!need) continue; botPlan.add(key);
+    setTimeout(() => { if (isHost() && S.step === st && S.phase === ph) botAct(p.id); }, (window.AVALON_FAST ? 60 : 1100 + Math.random() * 2400 + (ph === "assassin" ? 3000 : ph === "propose" ? 1500 : 0))); } }
+function botAct(id){ const m = susMap(id), n = S.players.length, evil = isEvil(id), chat = Math.random() < .45, names = ids => list(ids.filter(x => x !== id).map(nameOf));
+  if (S.phase === "propose"){ const team = S.players.map(p => p.id).sort((a, b) => m[a] - m[b] + (Math.random() - .5) * .3).slice(0, teamSize());
+    if (chat) pushSay(id, team.length > 1 ? pick(["I'm taking " + names(team) + ". Trust me.", names(team) + " with me. Safe hands.", "My team: " + names(team) + "."]) : "I ride alone.");
+    return localAct(id, {kind: "propose", team}); }
+  if (S.phase === "vote"){ const others = S.team.filter(x => x !== id), worst = others.slice().sort((a, b) => m[b] - m[a])[0]; let v;
+    if (evil) v = S.rejects >= 4 ? Math.random() < .5 : S.team.some(isEvil) ? Math.random() < .88 : Math.random() < .3;
+    else v = S.rejects >= 4 || leaderId() === id || !others.length || m[worst] < .3 + Math.random() * .2;
+    if (chat && leaderId() !== id) pushSay(id, v ? pick(["Looks clean to me.", "I can live with this team.", "Approve. Let's ride."]) : worst && m[worst] > .2 ? pick(["Not with " + nameOf(worst) + " on it.", "I don't trust " + nameOf(worst) + "."]) : pick(["No. Something's off.", "I want a different team."]));
+    return localAct(id, {kind: "vote", v: v ? 1 : 0}); }
+  if (S.phase === "quest"){ let c = 1;
+    if (evil){ const ev = S.team.filter(isEvil), need = needFails(n, S.q); c = need === 2 ? (ev.length >= 2 ? 0 : 1) : ev[0] === id || !isBot(ev[0]) ? (Math.random() < (S.quests.length ? .9 : .6) ? 0 : 1) : 1; }
+    return localAct(id, {kind: "quest", c}); }
+  if (S.phase === "assassin"){ const good = S.players.map(p => p.id).filter(x => !isEvil(x)), sc = {}; good.forEach(g => sc[g] = Math.random() * .8);
+    S.hist.forEach(e => { const bad = e.team.some(isEvil); good.forEach(g => { if (g in e.map) sc[g] += (e.map[g] !== bad) ? 1 : -.5; }); });
+    const target = good.sort((a, b) => sc[b] - sc[a])[0]; pushSay(id, "My blade is for " + nameOf(target) + "."); return localAct(id, {kind: "kill", target}); } }
+function botsReact(from, text){ const bots = S.players.filter(p => p.bot); if (!bots.length || isBot(from)) return;
+  const raw = text.toLowerCase(), low = " " + raw.replace(/[^a-z0-9' ]/g, " ") + " ", who = nameOf(from);
+  const named = S.players.filter(p => low.includes(" " + p.name.toLowerCase() + " ")), target = named.find(p => p.id !== from);
+  const neg = /(evil|traitor|\bsus|suspicious|suspect|lying|liar|\bspy|minion|shady|don'?t trust|do not trust|not trust)/.test(low), pos = !neg && /(trust|good|clean|loyal|safe|innocent|vouch)/.test(low);
+  const playing = secret && S.phase !== "lobby" && S.phase !== "end"; let sp = null, line = null;
+  if (playing && target && (neg || pos)){ talkSus[target.id] = Math.max(-.6, Math.min(.9, (talkSus[target.id] || 0) + (neg ? .3 : -.2)));
+    if (target.bot){ sp = target; line = neg ? (isEvil(sp.id) ? pick(["Funny, " + who + ". I was about to say the same about you.", "Accusing me is exactly what a traitor would do."]) : pick(["Me? I have nothing to hide, " + who + ".", "You're wasting your suspicion on me. Look elsewhere."])) : pick(["Thank you, " + who + ". Finally, some sense.", "I'll remember that."]); }
+    else { sp = pick(bots); const m = susMap(sp.id), agree = neg ? m[target.id] > .25 : m[target.id] < .2;
+      line = neg ? (agree ? pick(["I've had my eye on " + target.name + " too.", "Agreed. " + target.name + " worries me."]) : pick([target.name + "? I'm not convinced.", "I haven't seen " + target.name + " do anything wrong yet."])) : agree ? target.name + " seems clean to me too." : "I wouldn't be so sure about " + target.name + "."; } }
+  else if (playing && /(who|what|\?)/.test(raw) && /(trust|suspect|evil|think|who|traitor)/.test(low)){ sp = named.find(p => p.bot) || pick(bots); const m = susMap(sp.id);
+    const cand = S.players.filter(p => p.id !== sp.id && p.id !== from && !(isEvil(sp.id) && isEvil(p.id))), top = cand.sort((a, b) => m[b.id] - m[a.id] + (Math.random() - .5) * .2)[0];
+    line = !top ? "Hard to say." : S.quests.length || isEvil(sp.id) || secret.roles[sp.id] === "merlin" ? pick(["If I had to name someone, " + top.name + ".", "Keep an eye on " + top.name + "."]) : "Too early to tell. Let's see a quest first."; }
+  else if (named.some(p => p.bot) || /\b(bots?|everyone|anyone|hello|hi|hey)\b/.test(low)){ sp = named.find(p => p.bot) || pick(bots);
+    line = /(evil|merlin|role|traitor)/.test(low) ? pick(["Loyal to Arthur. Obviously.", "I'd never tell. But I'm on your side."]) : pick(["I'm listening.", "For Camelot!", "Let's get on with the quest."]); }
+  if (sp && line) setTimeout(() => { if (isHost()){ pushSay(sp.id, line); pubState(); } }, window.AVALON_FAST ? 30 : 900 + Math.random() * 1200); }
+
+/* ---------- full-screen 3D takeover ---------- */
+let cineT = 0, cineT2 = 0;
+function cine(o, delay){ clearTimeout(cineT2); cineT2 = setTimeout(() => { const el = $("#cine"); el.style.setProperty("--tone", o.tone); el.className = "";
+  const card = h("div", {class: "kcard", style: "--c1:" + o.c1 + ";--c2:" + o.c2}, icon(o.icon));
+  el.replaceChildren(h("div", {class: "dim"}), h("div", {class: "rays"}), h("div", {class: "rays b"}), h("div", {class: "bar t"}), h("div", {class: "bar b"}),
+    h("div", {class: "stage"}, h("div", {class: "spin3"}, card), h("div", {class: "ttl"}, o.title), o.sub ? h("div", {class: "sub"}, o.sub) : null), h("div", {class: "flash"}));
+  el.hidden = false; clearTimeout(cineT); cineT = setTimeout(cineOff, o.ms || 3000); }, (delay || 0) * 1000); }
+function cineOff(){ clearTimeout(cineT); clearTimeout(cineT2); const el = $("#cine"); if (el.hidden) return; el.className = "out"; setTimeout(() => { el.hidden = true; el.replaceChildren(); }, 400); }
+const TONE = {good: {tone: "#6ea3e8", c1: "#8fbaf0", c2: "#234a8f"}, evil: {tone: "#e0452e", c1: "#ee8a72", c2: "#7d1a0f"}};
+
 /* ---------- reveals and dialogs ---------- */
 function openVeil(node, ms, after){ const v = $("#veil"); v.replaceChildren(node); v.hidden = false; let closed = false;
-  const close = () => { if (closed) return; closed = true; clearTimeout(t); v.hidden = true; v.onclick = null; if (after) after(); };
+  const close = () => { if (closed) return; closed = true; clearTimeout(t); v.hidden = true; v.onclick = null; cineOff(); if (after) after(); };
   const t = ms ? setTimeout(close, ms) : 0; v.onclick = close; return close; }
 function nextReveal(){
   if (revealing || modal || !reveals.length) return;
@@ -892,24 +1010,25 @@ function nextReveal(){
   } else if (r.t === "quest"){ const k = r.e.team.length, cards = shuffle(Array.from({length: k}, (_, i) => i < r.e.fails));
     node = h("div", {class: "sheet"}, h("p", {class: "fl"}, "Quest " + r.i + ": " + list(r.e.team.map(nameOf)) + " return"),
       h("div", {class: "flips"}, cards.map((f, i) => h("div", {class: "flip" + (f ? " f" : ""), style: "animation-delay:" + (500 + i * 550) + "ms"}, h("div", {class: "bk"}), h("div", {class: "ft"}, icon(f ? "blades" : "sword"))))),
-      h("h2", {class: "late " + (r.e.ok ? "g" : "e"), style: "animation-delay:" + (900 + k * 550) + "ms"}, r.e.ok ? "Quest succeeded" : "Quest failed"));
-    ms = 5200 + k * 550;
+    );
+    ms = 5600 + k * 550;
     const d = (900 + k * 550) / 1000, before = S.quests.slice(0, r.i - 1), won = before.filter(q => q.ok).length, lost = before.length - won;
     let cap;
     if (r.e.ok){ FX.arrows(won === 2 ? 26 : 14, d); FX.petals(60, d + .3); cap = "The arrows of Ayodhya fly true";
       if (won === 2 || lost === 2){ FX.leap(d + .5); cap = "Hanuman leaps the sea!"; } }
     else { FX.fire(r.e.fails > 1 || lost === 2 ? 1.8 : 1, d); cap = r.e.fails > 1 ? "Lanka burns twice over" : "Lanka burns"; }
-    node.append(h("p", {class: "late epic", style: "animation-delay:" + (d * 1000 + 500) + "ms"}, cap));
+    cine(Object.assign({icon: r.e.ok ? "sword" : "blades", title: r.e.ok ? "Quest Succeeded" : "Quest Failed", sub: cap, ms: 4200}, r.e.ok ? TONE.good : TONE.evil), d + .15);
   } else if (r.t === "end"){ node = h("div", {class: "sheet"}, h("h2", {class: S.end.winner === "good" ? "g" : "e"}, S.end.winner === "good" ? "Good prevails" : "Evil triumphs"), h("p", {class: "fl"}, S.end.reason)); ms = 7000;
     const good = S.end.winner === "good", struck = !!S.end.target; let cap;
     if (struck) FX.strike(!good, .3);
     if (good){ FX.diwali(struck ? 1.2 : .3); cap = struck ? "The astra shatters. The lamps of Ayodhya are lit." : "The lamps of Ayodhya are lit."; }
     else { FX.ravana(struck ? 1 : .3); cap = struck ? "The astra finds Merlin. Ravana rises." : "Ravana rises."; }
-    node.append(h("p", {class: "late epic", style: "animation-delay:900ms"}, cap));
+    cine(Object.assign({icon: good ? "crown" : "blades", title: good ? "Good Prevails" : "Evil Triumphs", sub: cap, ms: 6400}, good ? TONE.good : TONE.evil), struck ? 1.1 : .15);
   } else { node = roleSheet(); ms = 0; }
   if (r.t === "role" && isHost() && S.players.some(p => p.local)) node.append(h("p", {class: "warn"}, "Then use Show a role in private, below the table, for each person sharing this device."));
   openVeil(node, ms, () => { revealing = false; nextReveal(); });
 }
+function addBot(){ if (S.players.length >= 10) return; const free = BOT_NAMES.filter(nm => !S.players.some(p => p.name === nm)); hostDo(() => S.players.push({id: "b_" + rid(6), name: free.length ? pick(free) : "Bot " + rid(2), local: true, bot: true})); }
 function addSeat(){ const i = $("#seatIn"), nm = i.value.trim().slice(0, 14); if (!nm || S.players.length >= 10) return; hostDo(() => S.players.push({id: "t_" + rid(6), name: nm, local: true})); }
 function handoff(id, build){ if (revealing || modal) return; modal = true;
   const close = openVeil(h("div", {class: "sheet"}, h("p", {class: "fl"}, "Pass this device to"), h("h2", null, nameOf(id)), h("p", null, "Everyone else, look away."),
