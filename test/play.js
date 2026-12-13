@@ -27,7 +27,7 @@ const {chromium}=require('playwright');
     const order=s.players.map(p=>p.id);for(let k=0;k<need;k++){await lp.evaluate(id=>seatClick(id),order[(s.li+k)%5]);}
     if(!shot){shot=true;await pages[1].waitForTimeout(400);await pages[li].screenshot({path:'/tmp/shot-propose.png'});}
     const t=Date.now();await lp.click('text=Propose this team');await pages[(li+1)%5].waitForFunction(()=>S.phase==='vote');lat.push(Date.now()-t);}
-  else if(s.phase==='vote'){for(let i=0;i<5;i++){await pages[i].click(i<3||s.rejects>=1?'button.btn.good':'button.btn.bad').catch(e=>errs.push('vote '+e.message.slice(0,80)));}
+  else if(s.phase==='vote'){for(let i=0;i<5;i++){await pages[i].click(i<3||s.rejects>=1?'.tok.ok':'.tok.no').catch(e=>errs.push('vote '+e.message.slice(0,80)));}
     await host.waitForFunction(st=>S.step>st,s.step);if(guard<6){await pages[2].waitForTimeout(700);await pages[2].screenshot({path:'/tmp/shot-vote.png'});}}
   else if(s.phase==='quest'){for(const id of s.team){const p=pages[ids.indexOf(id)];const evil=!['merlin','percival','servant'].includes(roles[id]);
      const dis=await p.evaluate(()=>document.querySelector('.card.f').disabled);if(dis===evil)errs.push('fail-card state wrong for '+roles[id]);

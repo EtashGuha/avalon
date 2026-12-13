@@ -20,7 +20,7 @@ const {chromium}=require('playwright');
    for(let k=0;k<need;k++)await lp.evaluate(id=>seatClick(id),s.players[(s.li+k)%6].id);
    if(L.local){await pages[1].waitForFunction(n=>shownTeam().length===n,need);if(!shot++){await host.screenshot({path:'/tmp/shot-table.png',fullPage:true});}}
    await lp.click('text=Propose this team');}
-  else if(s.phase==='vote'){for(const p of pages)await p.click('#panel>.row button.btn.good');
+  else if(s.phase==='vote'){for(const p of pages)await p.click('.tok.ok');
    for(const p of s.players.filter(p=>p.local))await host.click(`#panel .row:has(b:text-is("${p.name}")) button.btn.good`);
    await host.waitForFunction(st=>S.step>st,s.step);}
   else if(s.phase==='quest'){if(shot===1){shot++;await host.screenshot({path:'/tmp/shot-table-quest.png',fullPage:true});}

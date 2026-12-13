@@ -7,14 +7,15 @@
 <meta name="description" content="Play Avalon online with friends. Open a table, share the link, and play in your browsers.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Alegreya:ital@1&family=UnifrakturCook:wght@700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Alegreya:ital@1&family=Uncial+Antiqua&display=swap" rel="stylesheet">
 <style>
 :root{
   /* A night court lit by gold leaf: one round table, illuminated initials for seats. */
   --night:#0f1626; --night-2:#172038; --night-3:#202c4a;
   --vellum:#eadfc4; --dim:#a79f8c; --line:rgba(234,223,196,.16);
   --gold:#d9a441; --azure:#6ea3e8; --gules:#d8523f;
-  --display:"UnifrakturCook","Luminari","Palatino Linotype",Georgia,serif;
+  --display:"Uncial Antiqua","Luminari","Palatino Linotype",Georgia,serif;
+  --ink:#33230f; --parch:#dfcb9c; --bronze:#8a6529;
   --body:"Alegreya Sans","Gill Sans","Segoe UI",system-ui,sans-serif;
   --flavor:"Alegreya",Georgia,serif;
   color-scheme:dark;
@@ -58,6 +59,7 @@ input[type=text]{width:100%;background:rgba(0,0,0,.25);border:1px solid var(--li
 .or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
 .joinrow{display:flex;gap:10px}
 .joinrow input{flex:1;text-transform:uppercase;letter-spacing:3px;min-width:0}
+.watch{text-transform:none;letter-spacing:0;font-size:15px;display:flex;gap:8px;align-items:center;margin:0}
 .err{color:#ffb4a6;font-size:15px;min-height:1.3em;margin:0}
 
 /* quest track */
@@ -159,12 +161,117 @@ details ol{padding-left:20px;margin:8px 0 0}
 .rolecard p{color:#22190c}
 .rules{text-align:left;font-size:16px}
 .foot{text-align:center;font-size:14px;color:var(--dim);margin-top:auto;padding-top:8px}
-.foot a{color:var(--gold)}
+.fb{text-align:left;align-items:stretch;background:var(--night-2);border:1px solid var(--line);border-radius:16px;padding:16px;max-height:86vh}
+.fb h2{font-size:32px;text-align:left}
+.fb textarea{width:100%;min-height:74px;background:rgba(0,0,0,.25);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:inherit;color:inherit;resize:vertical}
+.fb .note{font-size:13.5px;color:var(--dim)}
+.thr{border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:6px}
+.msg{background:var(--night-3);border-radius:12px 12px 12px 3px;padding:8px 11px;font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere;align-self:flex-start;max-width:92%}
+.msg.re{background:#2b2a1c;border:1px solid rgba(217,164,65,.4);border-radius:12px 12px 3px 12px;align-self:flex-end}
+.msg small{display:block;color:var(--dim);font-size:12px;margin-bottom:2px}
+.st{font-size:12px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;border-radius:999px;padding:2px 9px;border:1px solid var(--line);align-self:flex-start}
+.st.fixed{background:var(--azure);color:#0c1830;border-color:transparent} .st.queue{border-color:var(--gold);color:var(--gold)}
 #fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:20}
 .epic{font:700 26px/1.15 var(--display)!important;color:var(--gold)!important;text-shadow:0 0 18px rgba(255,150,40,.7)}
 .shake .wrap,.shake .sheet{animation:shake .55s}
 @keyframes shake{15%{transform:translate(-7px,4px)}30%{transform:translate(6px,-5px)}45%{transform:translate(-5px,-3px)}60%{transform:translate(4px,3px)}80%{transform:translate(-2px,1px)}}
 .rules p{margin:0 0 10px;color:var(--vellum)}
+
+/* ---- tabletop skin: parchment board, quest medallions, wooden round table, tokens and cards ---- */
+.mark{font-weight:400;font-size:26px}
+.hero{font-weight:400;font-size:clamp(58px,19vw,104px);letter-spacing:1px}
+.felt h2,.sheet h2{font-weight:400}
+.felt h2{font-size:clamp(19px,5.8vw,27px)}
+.sheet h2{font-size:36px}
+.ic{display:inline-grid;place-items:center;line-height:0}
+.ic svg{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ic svg .f{fill:currentColor;stroke:none}
+.track{background:linear-gradient(160deg,#e9d8ad,#cfb884);color:var(--ink);border-radius:14px;padding:22px 14px 24px;position:relative;box-shadow:inset 0 0 0 2px var(--bronze),inset 0 0 0 5px #e9d8ad,inset 0 0 0 6px rgba(138,101,41,.55),inset 0 0 40px rgba(120,80,20,.28),0 10px 24px rgba(0,0,0,.4);align-items:center}
+.track::before{content:"Quests";position:absolute;left:16px;top:6px;font:700 10.5px var(--body);letter-spacing:2px;text-transform:uppercase;color:var(--bronze)}
+.quests{gap:7px}
+.q{clip-path:none;width:48px;height:48px;border-radius:50%;background:none;box-shadow:0 0 0 3px var(--bronze),0 3px 6px rgba(0,0,0,.35)}
+.q i{clip-path:none;inset:0;border-radius:50%;padding:0;background:radial-gradient(circle at 35% 30%,#fbf2d8,#c8b181);color:var(--ink);font:400 21px var(--display)}
+.q i .ic{font-size:26px}
+.q small{bottom:-15px;color:#8d2c1c;font-size:8.5px}
+.q.now{background:none;box-shadow:0 0 0 3px var(--gold),0 0 0 6px rgba(217,164,65,.45),0 0 16px rgba(255,190,70,.9)}
+.q.won i{background:radial-gradient(circle at 35% 30%,#a9cdf8,#2c5fae);color:#fff}
+.q.lost i{background:radial-gradient(circle at 35% 30%,#f0937f,#9c2415);color:#fff}
+.rej{color:var(--bronze);font-weight:700;font-size:10.5px;letter-spacing:1.5px}
+.pips{gap:4px}
+.pips span{width:21px;height:21px;border:1.5px solid var(--bronze);display:grid;place-items:center;font:700 11px var(--body);color:var(--bronze);background:rgba(255,255,255,.25)}
+.pips span:last-child{border-color:#9c2415;color:#9c2415}
+.pips span.on{background:#9c2415;border-color:#9c2415;color:#fff}
+.pips span.cur{background:var(--ink);border-color:var(--ink);color:#f3e7c8;box-shadow:0 0 0 2px rgba(217,164,65,.8)}
+.felt{background:repeating-radial-gradient(circle at 50% 50%,rgba(0,0,0,0) 0 9px,rgba(0,0,0,.09) 9px 10px),radial-gradient(circle at 45% 35%,#9a6a36,#5a3615 75%);box-shadow:inset 0 0 0 3px #3d240d,inset 0 0 0 5px var(--gold),inset 0 0 30px rgba(0,0,0,.55),0 0 0 6px #3d240d,0 0 0 8px var(--bronze),0 22px 50px rgba(0,0,0,.6)}
+.felt h2{color:#ffe1a0;text-shadow:0 2px 3px rgba(0,0,0,.6)}
+.felt p{color:#f6ead0;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.av{font-weight:400;font-size:23px;background:radial-gradient(circle at 35% 30%,#fbf2d8,#cdb785);box-shadow:0 0 0 3px var(--bronze),0 0 0 4px #3d240d,0 4px 8px rgba(0,0,0,.5)}
+.seat.team .av{box-shadow:0 0 0 3px var(--bronze),0 0 0 6px var(--azure),0 0 18px rgba(110,163,232,.7)}
+.seat.target .av{box-shadow:0 0 0 3px var(--bronze),0 0 0 6px var(--gules),0 0 18px rgba(216,82,63,.7)}
+.badge{position:absolute;right:-9px;top:-7px;font-size:21px;color:var(--azure);filter:drop-shadow(0 1px 2px #000);transform:scale(0);transition:transform .3s cubic-bezier(.3,1.6,.5,1)}
+.badge svg .f{fill:#17305c;stroke:currentColor;stroke-width:1.8}
+.seat.team .badge{transform:scale(1)}
+.crown{font-size:22px;top:-19px;filter:drop-shadow(0 1px 2px #000)}
+.crown svg .f{fill:var(--gold)}
+.toks{display:flex;gap:26px;justify-content:center;padding:4px 0}
+.tok{width:92px;height:92px;border-radius:50%;border:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font:700 13px var(--body);letter-spacing:.5px;text-transform:uppercase;transition:transform .15s,box-shadow .2s}
+.tok .ic{font-size:34px}
+.tok.ok{background:radial-gradient(circle at 35% 30%,#fffaf0,#d9c9a3);color:#1f4f96;box-shadow:inset 0 0 0 4px #b9a372,0 5px 12px rgba(0,0,0,.5)}
+.tok.no{background:radial-gradient(circle at 35% 30%,#4a4550,#141218);color:#ff6f59;box-shadow:inset 0 0 0 4px #5a5560,0 5px 12px rgba(0,0,0,.5)}
+.tok:hover{transform:translateY(-3px)}
+.tok.picked{box-shadow:inset 0 0 0 4px var(--gold),0 0 0 4px var(--gold),0 0 22px rgba(255,190,70,.8)}
+.card{font:400 17px var(--display);border:0;gap:10px;box-shadow:inset 0 0 0 3px rgba(255,255,255,.55),inset 0 0 0 5px rgba(0,0,0,.25),0 6px 14px rgba(0,0,0,.5)}
+.card .ic{font-size:54px}
+.card.s{background:linear-gradient(160deg,#7fb0ee,#274f96);color:#fff}
+.card.f{background:linear-gradient(160deg,#e77a64,#8c1f12);color:#fff}
+.card span:not(.ic){color:rgba(255,255,255,.85)}
+.flip .ft{font-size:40px;background:linear-gradient(160deg,#7fb0ee,#274f96);color:#fff;box-shadow:inset 0 0 0 2px rgba(255,255,255,.6)}
+.flip.f .ft{background:linear-gradient(160deg,#e77a64,#8c1f12)}
+.flip .bk{background:repeating-linear-gradient(45deg,#6b4a1c 0 6px,#84602a 6px 12px);border:2px solid var(--gold);box-shadow:inset 0 0 0 3px #3d240d}
+.rolecard{background:linear-gradient(170deg,#f1e3bd,#d6bf8c);box-shadow:inset 0 0 0 3px var(--bronze),inset 0 0 0 7px #f1e3bd,inset 0 0 0 8px rgba(138,101,41,.6),0 14px 34px rgba(0,0,0,.6);padding:26px 24px;align-items:center}
+.rolecard h2{font-size:34px}
+.emblem{width:92px;height:92px;border-radius:50%;display:grid;place-items:center;font-size:54px;color:#fff;box-shadow:0 0 0 3px var(--bronze),0 0 0 6px #f1e3bd,0 0 0 7px var(--bronze)}
+.emblem.g{background:radial-gradient(circle at 35% 30%,#8fbaf0,#2c5fae)} .emblem.e{background:radial-gradient(circle at 35% 30%,#ea8a75,#9c2415)}
+#panel h3{font-size:18.5px}
+
+/* ---- Indian ornament: rangoli on the table, marigold toran, jaali lattice, jharokha arch cards ---- */
+:root{--night-2:#1f1535;--night-3:#2c1f4a;--saffron:#f59a1b;--maroon:#7a1f2b}
+body{background:radial-gradient(circle,rgba(217,164,65,.09) 1.4px,transparent 2px) 0 0/22px 22px,radial-gradient(circle,rgba(217,164,65,.05) 1.4px,transparent 2px) 11px 11px/22px 22px,radial-gradient(120% 70% at 50% -10%,#5c1832 0%,#1c1030 55%,var(--night) 100%) fixed var(--night)}
+.wrap{position:relative;z-index:0;overflow-x:clip}
+@keyframes spin{to{transform:rotate(360deg)}}
+#landing{position:relative}
+#landing::before{content:"";position:absolute;top:-9vh;left:-12%;width:124%;aspect-ratio:1;background:var(--mandala) center/contain no-repeat;opacity:.16;animation:spin 240s linear infinite;pointer-events:none;z-index:-1}
+.felt::before{content:"";position:absolute;inset:3%;border-radius:50%;background:var(--mandala) center/contain no-repeat;opacity:.42;animation:spin 200s linear infinite;pointer-events:none}
+.felt>div{position:relative}
+.av::before{content:"";position:absolute;inset:-8px;border-radius:50%;background:repeating-conic-gradient(var(--gold) 0 10deg,var(--maroon) 10deg 20deg);z-index:-1}
+.track{flex-direction:column;align-items:stretch;gap:20px;padding:44px 16px 14px}
+.track::before{top:27px}
+.track::after{content:"";position:absolute;left:8px;right:8px;top:-7px;height:32px;pointer-events:none;background:radial-gradient(circle at 7px 7px,#f59a1b 0 6px,transparent 6.5px) 0 0/28px 14px repeat-x,radial-gradient(circle at 7px 7px,#ffd23f 0 6px,transparent 6.5px) 14px 0/28px 14px repeat-x,conic-gradient(from 160deg at 50% 0,#3f8f4f 40deg,transparent 0) 7px 11px/28px 18px repeat-x;filter:drop-shadow(0 2px 2px rgba(0,0,0,.35))}
+.quests{justify-content:space-between}
+.track>div:last-child{display:flex;align-items:center;justify-content:space-between}
+.pips{margin:0}
+.rolecard{border-radius:130px 130px 16px 16px/96px 96px 16px 16px;padding-top:36px;background:radial-gradient(circle,rgba(122,31,43,.07) 1.4px,transparent 2px) 0 0/16px 16px,linear-gradient(170deg,#f4e4b8,#dcc188)}
+.rolecard .side{border-top:2px solid var(--maroon);border-bottom:2px solid var(--maroon);padding:3px 12px}
+#panel{border-color:rgba(217,164,65,.38);box-shadow:inset 0 0 0 4px var(--night-2),inset 0 0 0 5px rgba(217,164,65,.18)}
+.btn.primary{background:linear-gradient(180deg,#ffc14a,var(--saffron));color:#3a1505}
+/* the board sits in the middle of the players: quests, vote track and the current call */
+header{position:relative;padding-bottom:26px}
+header::after{content:"";position:absolute;left:0;right:0;bottom:-6px;height:32px;pointer-events:none;background:radial-gradient(circle at 7px 7px,#f59a1b 0 6px,transparent 6.5px) 0 0/28px 14px repeat-x,radial-gradient(circle at 7px 7px,#ffd23f 0 6px,transparent 6.5px) 14px 0/28px 14px repeat-x,conic-gradient(from 160deg at 50% 0,#3f8f4f 40deg,transparent 0) 7px 11px/28px 18px repeat-x;filter:drop-shadow(0 2px 2px rgba(0,0,0,.4))}
+.table{aspect-ratio:1/1.16;margin-top:14px}
+.felt{inset:20% 15.5%;border-radius:36%/27%;padding:5% 4%;color:var(--ink);background:radial-gradient(circle,rgba(122,31,43,.06) 1.3px,transparent 2px) 0 0/14px 14px,linear-gradient(160deg,#f0dfb2,#d3bb85);box-shadow:inset 0 0 0 3px var(--bronze),inset 0 0 0 7px #ecdcae,inset 0 0 0 8px rgba(122,31,43,.7),inset 0 0 44px rgba(120,70,20,.32),0 0 0 5px #3d240d,0 0 0 7px var(--gold),0 22px 50px rgba(0,0,0,.6)}
+.felt::before{background-image:var(--mandala-ink);opacity:.17;inset:-12% 2%;border-radius:0}
+.bd{display:flex;flex-direction:column;align-items:center;gap:10px;width:100%}
+.felt h2{color:var(--maroon);text-shadow:none;font-size:clamp(17px,5.3vw,24px);margin:0}
+.felt p{color:var(--ink);text-shadow:none;font-size:13.5px;font-weight:500;max-width:15em}
+.felt .quests{gap:5px;justify-content:center}
+.felt .q{width:35px;height:35px;box-shadow:0 0 0 2.5px var(--bronze),0 2px 5px rgba(0,0,0,.35)}
+.felt .q i{font-size:16px} .felt .q i .ic{font-size:20px}
+.felt .q small{bottom:-10px;font-size:6.5px;white-space:nowrap;left:-6px;right:-6px}
+.felt .q.now{box-shadow:0 0 0 2.5px var(--gold),0 0 0 5px rgba(217,164,65,.5),0 0 14px rgba(255,170,40,.95)}
+.vt{display:flex;align-items:center;gap:7px;margin-top:3px}
+.vt .rej{font-size:8.5px;letter-spacing:1.2px}
+.vt .pips span{width:17px;height:17px;font-size:9.5px}
+.hero{background:linear-gradient(180deg,#ffe29a,#f59a1b 70%,#c8501c);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 3px 0 #5a1730)}
 </style>
 </head>
 <body>
@@ -184,19 +291,16 @@ details ol{padding-left:20px;margin:8px 0 0}
     <button class="btn primary" id="createBtn">Open a new table</button>
     <div class="or" id="orRow">or join one</div>
     <div class="joinrow" id="codeRow"><input type="text" id="codeIn" maxlength="5" placeholder="CODE" aria-label="Table code" autocapitalize="characters" autocomplete="off"><button class="btn" id="codeJoin">Join</button></div>
+    <label class="watch"><input type="checkbox" id="watchIn"> Just watch on this screen (a shared TV or laptop)</label>
     <p class="err" id="err" role="alert"></p>
   </section>
 
   <section id="game" hidden>
-    <div class="track">
-      <div class="quests" id="quests"></div>
-      <div><div class="rej">Rejected teams</div><div class="pips" id="pips"></div></div>
-    </div>
-    <div class="table" id="table"><div class="felt"><div><h2 id="cH"></h2><p id="cP"></p></div></div></div>
+    <div class="table" id="table"><div class="felt"><div class="bd"><h2 id="cH"></h2><div class="quests" id="quests"></div><div class="vt"><span class="rej">Vote track</span><div class="pips" id="pips"></div></div><p id="cP"></p></div></div></div>
     <div id="panel"></div>
     <details id="log" hidden><summary>Vote log</summary><ol id="logList"></ol></details>
   </section>
-  <footer class="foot">Idea or bug? <a href="https://github.com/EtashGuha/avalon/issues/new?labels=feedback&title=Feedback%3A+" target="_blank" rel="noopener">Send feedback</a></footer>
+  <footer class="foot"><button class="chip" id="fbBtn">Feedback chat</button></footer>
 </div>
 <div id="veil" class="veil" hidden></div>
 <canvas id="fx" aria-hidden="true"></canvas>
@@ -232,6 +336,29 @@ const ROLES = {
   minion:{n:"Minion of Mordred",side:"evil",d:"Sabotage the quests and keep your allies hidden."}
 };
 const OPTS = [["percival","Percival","good"],["morgana","Morgana","evil"],["mordred","Mordred","evil"],["oberon","Oberon","evil"]];
+
+/* ---------- icons (original line emblems) ---------- */
+const ICON = {
+  sword: '<path class="f" d="M12 1.5l1.7 3.2V14h-3.4V4.7z"/><path d="M7.5 14.5h9M12 15v5"/><circle class="f" cx="12" cy="21.3" r="1.4"/>',
+  dagger: '<path class="f" d="M12 22l-1.5-3V11h3v8z"/><path d="M8.5 10.5h7M12 10V5.5"/><circle class="f" cx="12" cy="4" r="1.5"/>',
+  cross: '<path d="M5 5l14 14M19 5L5 19" stroke-width="2.6"/>',
+  check: '<path d="M4.5 12.5l5 5L19.5 6.5" stroke-width="2.6"/>',
+  shield: '<path class="f" d="M12 2.5l7.5 2.6v5.6c0 4.6-3 7.8-7.5 10.3-4.5-2.5-7.5-5.7-7.5-10.3V5.1z"/>',
+  crown: '<path class="f" d="M3.5 18.5h17l1.5-10-5 3.8L12 5 7 12.3 2 8.5z"/>',
+  hat: '<path class="f" d="M12 2l4.8 13.5H7.2z"/><path d="M3 18.5c5-2.6 13-2.6 18 0"/><path d="M11 7.5l1 .8 1-.8" stroke="#fff" stroke-width="1"/>',
+  chalice: '<path class="f" d="M6.5 3h11c0 5.5-2.2 8.5-5.5 8.5S6.5 8.500 6.5 3z"/><path d="M12 11.5v7M8 20.5h8"/>',
+  moon: '<path class="f" d="M16 2.5a9.5 9.5 0 1 0 5.5 13.5A8 8 0 0 1 16 2.5z"/>',
+  eye: '<path d="M2 12c3-5 7-7 10-7s7 2 10 7c-3 5-7 7-10 7s-7-2-10-7z"/><circle class="f" cx="12" cy="12" r="3.2"/>',
+  blades: '<path d="M5 4l12 14M19 4L7 18M4.5 15.5l4 3.5M19.5 15.5l-4 3.5" stroke-width="2.2"/>'
+};
+const EMB = {merlin: "hat", percival: "chalice", servant: "shield", assassin: "dagger", morgana: "moon", mordred: "crown", oberon: "eye", minion: "blades"};
+function icon(name){ const s = document.createElement("span"); s.className = "ic"; s.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[name] + "</svg>"; return s; }
+
+(function mandala(){ for (const [name, col] of [["--mandala", "#ffd27a"], ["--mandala-ink", "#7a1f2b"]]){ const P = [], ring = (n, r1, r2, w) => { for (let i = 0; i < n; i++) P.push("<path transform='rotate(" + (360 / n * i) + ")' d='M0 " + (-r1) + "C" + w + " " + (-(r1 + r2) / 2) + " " + (w * .6) + " " + (-r2 + 4) + " 0 " + (-r2) + "C" + (-w * .6) + " " + (-r2 + 4) + " " + (-w) + " " + (-(r1 + r2) / 2) + " 0 " + (-r1) + "Z'/>"); };
+  ring(8, 6, 30, 10); ring(16, 33, 56, 8); ring(24, 59, 78, 6.5); ring(36, 81, 97, 4.5);
+  for (const r of [5, 31.5, 57.5, 79.5, 98.5]) P.push("<circle r='" + r + "'/>");
+  for (let i = 0; i < 24; i++) P.push("<circle fill='" + col + "' stroke='none' r='1.3' transform='rotate(" + (i * 15 + 7.5) + ") translate(0 -68)'/>");
+  document.documentElement.style.setProperty(name, 'url("data:image/svg+xml,' + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='-100 -100 200 200' fill='none' stroke='" + col + "' stroke-width='1'>" + P.join("") + "</svg>") + '")'); } })();
 
 /* ---------- tiny helpers ---------- */
 const $ = s => document.querySelector(s);
@@ -320,7 +447,7 @@ const shownTeam = () => { if (!S) return []; if (S.phase === "propose"){ if (iRu
 
 /* ---------- network ---------- */
 function send(topic, obj, retain){ if (client) client.publish(base() + "/" + topic, typeof obj === "string" ? obj : JSON.stringify(obj), {qos:1, retain: !!retain}); }
-function announce(){ if (!room) return; const m = {id: me.id, name: me.name, pub: me.keys && me.keys.pub, jt: me.jt, in: true, act: myAct}; P[me.id] = m; send("p/" + me.id, m, true); }
+function announce(){ if (!room) return; const m = {id: me.id, name: me.name, pub: me.keys && me.keys.pub, jt: me.jt, in: !me.watch, act: myAct}; P[me.id] = m; send("p/" + me.id, m, true); }
 let pubTimer = null;
 function pubState(){
   S.v++;
@@ -372,7 +499,8 @@ function onMessage(topic, text){
 /* ---------- joining ---------- */
 async function enter(code, asNew){
   $("#err").textContent = "";
-  const name = $("#nameIn").value.trim().slice(0, 14);
+  me.watch = !asNew && $("#watchIn").checked;
+  const name = $("#nameIn").value.trim().slice(0, 14) || (me.watch ? "Screen" : "");
   if (!name){ $("#err").textContent = "Enter a name so the table knows who you are."; $("#nameIn").focus(); return; }
   me.name = name; me.jt = Date.now(); store.set("avalon:me", me);
   document.body.style.cursor = "progress";
@@ -541,10 +669,10 @@ function render(){
   const qs_ = $("#quests"); if (qs_.children.length !== 5) qs_.replaceChildren(...sizes.map(() => h("div", {class: "q"}, h("i"), h("small"))));
   sizes.forEach((sz, i) => { const el = qs_.children[i], r = playing && S.quests[i];
     el.className = "q" + (r ? (r.ok ? " won" : " lost") : playing && S.phase !== "end" && S.phase !== "assassin" && i === S.q ? " now" : "");
-    el.firstChild.textContent = sz; el.lastChild.textContent = needFails(n, i) === 2 ? "2 FAILS" : "";
+    if (r) el.firstChild.replaceChildren(icon(r.ok ? "sword" : "cross")); else el.firstChild.textContent = sz; el.lastChild.textContent = needFails(n, i) === 2 ? "2 FAILS" : "";
     el.title = "Quest " + (i+1) + ": " + sz + " knights" + (r ? (r.ok ? ", succeeded" : ", failed with " + r.fails + " fail" + (r.fails === 1 ? "" : "s")) : ""); });
-  const pips = $("#pips"); if (pips.children.length !== 5) pips.replaceChildren(...[0,1,2,3,4].map(() => h("span")));
-  [...pips.children].forEach((el, i) => el.className = playing && i < S.rejects ? "on" : "");
+  const pips = $("#pips"); if (pips.children.length !== 5) pips.replaceChildren(...[1,2,3,4,5].map(i => h("span", null, i)));
+  [...pips.children].forEach((el, i) => el.className = !playing || S.phase === "end" || S.phase === "assassin" ? "" : i < S.rejects ? "on" : i === S.rejects ? "cur" : "");
 
   // seats
   const mi = Math.max(0, S.players.findIndex(p => p.id === me.id));
@@ -554,10 +682,10 @@ function render(){
   S.players.forEach((p, i) => {
     live.add(p.id);
     let el = seatEls.get(p.id);
-    if (!el){ el = h("button", {class: "seat", type: "button", onclick: () => seatClick(p.id)}, h("span", {class: "av"}, h("span", {class: "crown"}, "♛"), h("span", {class: "ini"}), h("span", {class: "tick"}, "✓"), h("span", {class: "know"})), h("span", {class: "nm"}), h("span", {class: "sub"}));
+    if (!el){ el = h("button", {class: "seat", type: "button", onclick: () => seatClick(p.id)}, h("span", {class: "av"}, (() => { const c = icon("crown"); c.className += " crown"; return c; })(), (() => { const c = icon("shield"); c.className += " badge"; return c; })(), h("span", {class: "ini"}), h("span", {class: "tick"}, "✓"), h("span", {class: "know"})), h("span", {class: "nm"}), h("span", {class: "sub"}));
       seatEls.set(p.id, el); $("#table").append(el); }
     const a = 2 * Math.PI * (i - mi) / n;
-    el.style.left = (50 + 41 * Math.sin(a)) + "%"; el.style.top = (50 + 41.5 * Math.cos(a)) + "%";
+    el.style.left = (50 + 42.5 * Math.sin(a)) + "%"; el.style.top = (50 + 44 * Math.cos(a)) + "%";
     const A = actOf(p.id), done = (S.phase === "vote" && A && A.kind === "vote") || (S.phase === "quest" && A && A.kind === "quest");
     const role = S.end && S.end.roles[p.id];
     const known = showSecrets && myDeal && !S.end && playing && myDeal.sees.includes(p.id);
@@ -608,7 +736,7 @@ function renderPanel(){
   if (S.phase === "lobby"){
     const prob = host ? optProblem() : "";
     return setPanel(sigBase + JSON.stringify([S.players, S.opts, prob, Object.keys(P).length]), () => [
-      h("h3", null, host ? "Invite your friends" : seated ? "Waiting for " + nameOf(S.host) + " to start" : n >= 10 ? "The table is full" : "Taking your seat…"), away,
+      h("h3", null, host ? "Invite your friends" : seated ? "Waiting for " + nameOf(S.host) + " to start" : me.watch ? "This screen is watching the table" : n >= 10 ? "The table is full" : "Taking your seat…"), away,
       inviteBox(),
       h("div", {class: "opts"}, OPTS.map(([k, label, side]) => h("button", {class: "opt " + side + (S.opts[k] ? " on" : ""), disabled: !host, "aria-pressed": String(!!S.opts[k]), onclick: () => hostDo(() => S.opts[k] = !S.opts[k])}, label))),
       h("p", null, "Merlin and the Assassin are always in play. ", n >= 5 && n <= 10 ? h("b", null, (n - EVIL[n]) + " good, " + EVIL[n] + " evil.") : "5 to 10 players."),
@@ -618,7 +746,7 @@ function renderPanel(){
       host && n > 1 && h("details", null, h("summary", null, "Remove a player"), h("div", {class: "row", style: "margin-top:8px"}, S.players.filter(p => p.id !== me.id).map(p => h("button", {class: "btn ghost", onclick: () => hostDo(() => { kicked[p.id] = Date.now(); S.players = S.players.filter(x => x.id !== p.id); })}, p.name))))
     ]);
   }
-  if (!seated) return setPanel(sigBase + "spec", () => [h("h3", null, "A game is under way"), h("p", null, "You're watching this one. You'll be seated when the next game starts."), away]);
+  if (!seated) return setPanel(sigBase + "spec", () => [h("h3", null, "A game is under way"), h("p", null, me.watch ? "This screen shows the board for the room. Votes and quest results appear here for everyone." : "You're watching this one. You'll be seated when the next game starts."), away]);
   if (S.phase === "propose"){
     const L = leaderId(), need = teamSize();
     if (!iRun(L)) return setPanel(sigBase + "w", () => [h("h3", null, nameOf(L) + " is choosing the team"), h("p", null, "Quest " + (S.q+1) + " needs " + need + " knights" + (needFails(n, S.q) === 2 ? " and two Fail cards to fail." : ".")), away]);
@@ -634,7 +762,7 @@ function renderPanel(){
     return setPanel(sigBase + v + left, () => [
       h("h3", null, "Send " + list(S.team.map(nameOf)) + " on Quest " + (S.q+1) + "?"),
       h("p", null, "Proposed by ", h("b", null, nameOf(leaderId())), ". ", S.rejects === 4 ? h("span", {class: "warn"}, "If this team is rejected, evil wins.") : "A majority must approve."), away,
-      h("div", {class: "row"}, h("button", {class: "btn good" + (v === 1 ? " picked" : ""), onclick: () => sealedAct("vote", {v: 1})}, "Approve"), h("button", {class: "btn bad" + (v === 0 ? " picked" : ""), onclick: () => sealedAct("vote", {v: 0})}, "Reject")),
+      h("div", {class: "toks"}, h("button", {class: "tok ok" + (v === 1 ? " picked" : ""), onclick: () => sealedAct("vote", {v: 1})}, icon("check"), "Approve"), h("button", {class: "tok no" + (v === 0 ? " picked" : ""), onclick: () => sealedAct("vote", {v: 0})}, icon("cross"), "Reject")),
       h("p", null, v == null ? "Votes are revealed together." : left ? "Vote sealed. Waiting for " + left + " more. You can still change it." : "Counting…")
     ]);
   }
@@ -644,8 +772,8 @@ function renderPanel(){
     const good = myDeal && ROLES[myDeal.role].side === "good";
     return setPanel(sigBase + c + left + good, () => [
       h("h3", null, "You're on the quest. Play a card."), away,
-      h("div", {class: "cards"}, h("button", {class: "card s" + (c === 1 ? " picked" : ""), disabled: c != null, onclick: () => sealedAct("quest", {c: 1})}, "Success"),
-        h("button", {class: "card f" + (c === 0 ? " picked" : ""), disabled: good || c != null, onclick: () => sealedAct("quest", {c: 0})}, "Fail", good ? h("span", null, "Loyal knights can't") : null)),
+      h("div", {class: "cards"}, h("button", {class: "card s" + (c === 1 ? " picked" : ""), disabled: c != null, onclick: () => sealedAct("quest", {c: 1})}, icon("sword"), "Success"),
+        h("button", {class: "card f" + (c === 0 ? " picked" : ""), disabled: good || c != null, onclick: () => sealedAct("quest", {c: 0})}, icon("blades"), "Fail", good ? h("span", null, "Loyal knights can't") : null)),
       h("p", null, c == null ? "Cards are shuffled before the reveal. Nobody sees who played what." : left ? "Card played. Waiting for " + left + " more." : "Revealing…")
     ]);
   }
@@ -773,7 +901,7 @@ function nextReveal(){
     if (streak === 4){ const d = (ids.length * 90 + 500) / 1000; FX.storm(d); ms += 1800; node.append(h("p", {class: "late epic", style: "animation-delay:" + (d * 1000 + 300) + "ms"}, "The sky darkens. One more rejection and Lanka wins.")); }
   } else if (r.t === "quest"){ const k = r.e.team.length, cards = shuffle(Array.from({length: k}, (_, i) => i < r.e.fails));
     node = h("div", {class: "sheet"}, h("p", {class: "fl"}, "Quest " + r.i + ": " + list(r.e.team.map(nameOf)) + " return"),
-      h("div", {class: "flips"}, cards.map((f, i) => h("div", {class: "flip" + (f ? " f" : ""), style: "animation-delay:" + (500 + i * 550) + "ms"}, h("div", {class: "bk"}), h("div", {class: "ft"}, f ? "✗" : "✓")))),
+      h("div", {class: "flips"}, cards.map((f, i) => h("div", {class: "flip" + (f ? " f" : ""), style: "animation-delay:" + (500 + i * 550) + "ms"}, h("div", {class: "bk"}), h("div", {class: "ft"}, icon(f ? "blades" : "sword"))))),
       h("h2", {class: "late " + (r.e.ok ? "g" : "e"), style: "animation-delay:" + (900 + k * 550) + "ms"}, r.e.ok ? "Quest succeeded" : "Quest failed"));
     ms = 5200 + k * 550;
     const d = (900 + k * 550) / 1000, before = S.quests.slice(0, r.i - 1), won = before.filter(q => q.ok).length, lost = before.length - won;
@@ -803,14 +931,14 @@ function tableBlock(loc){
     out.push(h("div", {class: "row", style: "align-items:center"}, h("b", {style: "flex:1 1 70px"}, p.name), h("button", {class: "btn good" + (v === 1 ? " picked" : ""), onclick: () => localAct(p.id, {kind: "vote", v: 1})}, "Approve"), h("button", {class: "btn bad" + (v === 0 ? " picked" : ""), onclick: () => localAct(p.id, {kind: "vote", v: 0})}, "Reject"))); });
   if (S.phase === "quest") loc.filter(p => S.team.includes(p.id)).forEach(p => { const played = !!actOf(p.id), good = ROLES[secret.roles[p.id]].side === "good";
     out.push(h("button", {class: "btn", disabled: played, onclick: () => handoff(p.id, close => h("div", {class: "sheet"}, h("p", {class: "fl"}, p.name + ", play your quest card"),
-      h("div", {class: "cards", style: "width:100%"}, h("button", {class: "card s", onclick: () => localAct(p.id, {kind: "quest", c: 1})}, "Success"), h("button", {class: "card f", disabled: good, onclick: () => localAct(p.id, {kind: "quest", c: 0})}, "Fail", good ? h("span", null, "Loyal knights can't") : null)),
+      h("div", {class: "cards", style: "width:100%"}, h("button", {class: "card s", onclick: () => localAct(p.id, {kind: "quest", c: 1})}, icon("sword"), "Success"), h("button", {class: "card f", disabled: good, onclick: () => localAct(p.id, {kind: "quest", c: 0})}, icon("blades"), "Fail", good ? h("span", null, "Loyal knights can't") : null)),
       h("p", null, "Then hand the device back.")))}, played ? p.name + " has played" : "Pass to " + p.name + " to play a card")); });
   out.push(h("p", null, "Show a role in private:"), h("div", {class: "row"}, loc.map(p => h("button", {class: "btn ghost", onclick: () => handoff(p.id, () => roleSheet({role: secret.roles[p.id], sees: seesOf(p.id, secret.roles, ids)}))}, p.name))));
   return out;
 }
 function roleSheet(d){ d = d || myDeal; const R = ROLES[d.role], sees = d.sees.map(nameOf);
   const what = d.role === "merlin" ? "Servants of evil: " : d.role === "percival" ? (sees.length > 1 ? "One of these is Merlin, the other Morgana: " : "Merlin is ") : "Your fellow traitors: ";
-  return h("div", {class: "sheet"}, h("div", {class: "rolecard"}, h("div", {class: "side " + (R.side === "good" ? "g" : "e")}, R.side === "good" ? "Loyal to Arthur" : "Servant of evil"), h("h2", null, R.n), h("p", null, R.d),
+  return h("div", {class: "sheet"}, h("div", {class: "rolecard"}, h("div", {class: "emblem " + (R.side === "good" ? "g" : "e")}, icon(EMB[d.role])), h("div", {class: "side " + (R.side === "good" ? "g" : "e")}, R.side === "good" ? "Loyal to Arthur" : "Servant of evil"), h("h2", null, R.n), h("p", null, R.d),
     sees.length ? h("p", null, what, h("b", null, list(sees))) : null), h("p", null, d === myDeal ? "Tap anywhere to close. Your role stays in the top bar." : "Tap anywhere to hide it, then hand the device back.")); }
 function showModal(node){ if (revealing) return; modal = true; openVeil(node, 0, () => { modal = null; nextReveal(); }); }
 $("#roleBtn").onclick = () => { if (!showSecrets){ showSecrets = true; render(); return; } showModal(h("div", {class: "sheet"}, roleSheet().firstChild, h("button", {class: "btn", onclick: () => { showSecrets = false; render(); }}, "Hide my role on this screen"))); };
@@ -821,6 +949,38 @@ $("#rulesBtn").onclick = () => showModal(h("div", {class: "sheet rules"}, h("h2"
   h("p", null, "Merlin knows the traitors but must stay hidden: if good wins three quests, the Assassin gets one guess at Merlin and steals the game if right."),
   h("p", null, "Talk it out in your group chat or on a call. Tap anywhere to close.")));
 $("#codeBtn").onclick = e => copyLink($("#codeTxt"));
+
+/* ---------- feedback chat: threads live as GitHub issues on the game's repo ---------- */
+const REPO = "EtashGuha/avalon", GH = "https://api.github.com/repos/" + REPO;
+const clip = (t, n) => { t = String(t || "").trim(); return t.length > n ? t.slice(0, n) + "…" : t; };
+async function loadThreads(box){
+  try{
+    const r = await fetch(GH + "/issues?labels=feedback&state=all&per_page=12&sort=updated", {headers: {Accept: "application/vnd.github+json"}});
+    if (!r.ok) throw 0;
+    const issues = (await r.json()).filter(i => !i.pull_request);
+    if (!issues.length){ box.replaceChildren(h("p", {class: "note"}, "No feedback yet. Be the first.")); return; }
+    const nodes = [];
+    for (const [n, i] of issues.entries()){
+      const queued = (i.labels || []).some(l => l.name === "build");
+      const st = i.state === "closed" ? (i.state_reason === "not_planned" ? ["Not planned", ""] : ["Fixed", " fixed"]) : queued ? ["In the queue", " queue"] : ["Open", ""];
+      const t = h("div", {class: "thr"}, h("span", {class: "st" + st[1]}, st[0]), h("div", {class: "msg"}, h("small", null, i.user && i.user.login), clip(i.title.replace(/^Feedback:\s*/i, "") + (i.body ? "\n" + i.body : ""), 400)));
+      if (i.comments && n < 6){ try{ const cr = await fetch(GH + "/issues/" + i.number + "/comments?per_page=10"); if (cr.ok) for (const cm of await cr.json()) t.append(h("div", {class: "msg re"}, h("small", null, cm.user && cm.user.login), clip(cm.body, 500))); }catch(e){} }
+      nodes.push(t);
+    }
+    box.replaceChildren(...nodes);
+  }catch(e){ box.replaceChildren(h("p", {class: "note"}, "Couldn't load the feedback threads right now.")); }
+}
+$("#fbBtn").onclick = () => {
+  if (revealing || modal) return; modal = true;
+  const ta = h("textarea", {id: "fbText", maxlength: 1500, placeholder: "What's broken, or what should change?", "aria-label": "Your feedback"}), box = h("div", {style: "display:flex;flex-direction:column;gap:10px"}, h("p", {class: "note"}, "Loading threads…"));
+  const sheet = h("div", {class: "sheet fb", onclick: e => e.stopPropagation()}, h("h2", null, "Feedback"), ta,
+    h("div", {class: "row"}, h("button", {class: "btn primary", onclick: () => { const v = ta.value.trim(); if (!v){ ta.focus(); return; }
+        const a = h("a", {href: "https://github.com/" + REPO + "/issues/new?labels=feedback&title=" + encodeURIComponent("Feedback: " + clip(v.split("\n")[0], 60)) + "&body=" + encodeURIComponent(v + (me && me.name ? "\n\nFrom " + me.name + " in the game" : "")), target: "_blank", rel: "noopener"}); a.click(); }}, "Send"),
+      h("button", {class: "btn", onclick: () => close()}, "Close")),
+    h("p", {class: "note"}, "Send opens GitHub to post it, so you need a free GitHub account. No account? Tell the host and they can pass it on. Replies and fixes show up here."), box);
+  const close = openVeil(sheet, 0, () => { modal = null; nextReveal(); });
+  loadThreads(box);
+};
 
 /* ---------- boot ---------- */
 (async function boot(){
