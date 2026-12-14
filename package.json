@@ -1,2 +1,2 @@
-{"name":"avalon","private":true,"scripts":{"build":"node src/build.js","test":"node src/build.js && (node test/server.js & echo $! > /tmp/avalon-srv.pid; sleep 1; node test/play.js && node test/play2.js && node test/play3.js && MOCK_LLM=1 node test/play3.js; code=$?; kill $(cat /tmp/avalon-srv.pid); exit $code)"},
+{"name":"avalon","private":true,"scripts":{"build":"node src/build.js","test":"node src/build.js && (node test/server.js & echo $! > /tmp/avalon-srv.pid; sleep 1; node test/play.js && node test/play2.js && node test/play3.js && MOCK_LLM=1 node test/play3.js && node test/play4.js; code=$?; kill $(cat /tmp/avalon-srv.pid); exit $code)"},
 "dependencies":{"mqtt":"5.10.1"},"devDependencies":{"aedes":"0.51.3","ws":"^8.18.0","playwright":"1.63.0"}}

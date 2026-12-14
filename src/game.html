@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Avalon</title>
+<meta name="claude:search" content="Avalon, the hidden-role party game with Merlin, the Assassin, quests and team votes, on a parchment board with Indian ornament. Seat players and bots, deal secret roles, vote on teams and play quest cards, with full-screen 3D animations for results. A social deduction game like The Resistance or Werewolf.">
 <meta name="description" content="Play Avalon online with friends. Open a table, share the link, and play in your browsers.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -445,6 +446,15 @@ let lookTimer = null, notFound = false;
 let mySay = null, lastSay = {}, seenSay = null, talkSus = {}, voices = false, listening = false, rec = null;
 const botPlan = new Set();
 let llm = store.get("avalon:llm"), llmErr = "", chatLog = [], lastReplyAt = 0;   // the key lives only in this browser's storage
+const ART = !!(window.claude && typeof window.claude.use === "function");   // running as a page inside Claude
+let sampleFn = null, llmQueue = Promise.resolve(), ttsNS = null;
+const llmOn = () => !!(llm && (llm.key || (llm.sample && sampleFn)));
+if (ART){ window.claude.use("tts").then(t => { ttsNS = t; }, () => {});
+  window.claude.use("dictation").then(d => { if (!d) return; const mb = document.querySelector("#micBtn"); mb.hidden = false; mb.textContent = "Tap to speak";
+    d.onFinal(({text}) => { sendSay(text); d.stop().catch(() => {}); });
+    d.onState(({state}) => { listening = state === "listening"; mb.textContent = listening ? "Listening…" : "Tap to speak"; mb.classList.toggle("on", listening); });
+    mb.onclick = () => { (listening ? d.stop() : d.start()).catch(() => {}); }; }, () => {}); }
+if (ART){ llm = null; window.claude.use("sample").then(fn => { sampleFn = fn; if (fn) llm = {sample: true}; panelSig = ""; if (room) render(); }, () => {}); }
 const BOT_NAMES = ["Arjun","Meera","Kabir","Tara","Vikram","Leela","Rohan","Asha","Kiran"];
 const isBot = id => !!(S && S.players.some(p => p.id === id && p.bot));
 const isEvil = id => ROLES[secret.roles[id]].side === "evil";
@@ -541,7 +551,13 @@ async function enter(code, asNew){
   me.name = name; me.jt = Date.now(); store.set("avalon:me", me);
   document.body.style.cursor = "progress";
   try{
-    if (asNew){
+    if (asNew && ART){
+      room = "LOCAL"; connected = true; hosting = true; secret = null; kicked = {}; localActs = {};
+      const rec = store.get("avalon:host:LOCAL");
+      if (rec && rec.S && rec.S.host === me.id && rec.S.phase !== "lobby" && rec.S.phase !== "end"){ S = rec.S; secret = rec.secret; localActs = rec.localActs || {}; }
+      else S = {room: "LOCAL", v: 0, host: me.id, hostPub: me.keys && me.keys.pub, phase: "lobby", players: [], opts: {percival: true, morgana: true, mordred: false, oberon: false}, gameNo: 0, step: 0, li: 0, q: 0, rejects: 0, team: [], quests: [], hist: [], deal: null, end: null};
+      announce(); tick();
+    } else if (asNew){
       let ok = false;
       for (const L of BROKER_ORDER){
         const c = rid(4).toUpperCase() + L;
@@ -561,7 +577,7 @@ async function enter(code, asNew){
       try{ await connect(code, 12000); }catch(e){ hosting = false; S = null; throw new Error("Couldn't reach the table. Check your connection and try again."); }
       if (isHost()) tick(); else lookTimer = setTimeout(() => { if (!S){ notFound = true; render(); } }, 7000);
     }
-    try{ history.replaceState(null, "", location.pathname + location.search + "#" + room); }catch(e){ location.hash = room; }
+    if (!ART){ try{ history.replaceState(null, "", location.pathname + location.search + "#" + room); }catch(e){ location.hash = room; } }
     if (S) onState(); else render();
     G3.load();
   }catch(e){ $("#err").textContent = e.message; }
@@ -621,12 +637,14 @@ async function advance(){
     S.quests.push({team: S.team, fails, ok, leader: leaderId()});
     const won = S.quests.filter(q => q.ok).length, lost = S.quests.length - won;
     if (lost >= 3) endGame("evil", "Three quests failed.");
-    else if (won >= 3){ S.phase = "assassin"; S.team = []; S.step++; }
+    else if (won >= 3){ S.phase = "assassin"; S.team = []; S.step++;
+      const aid = Object.keys(secret.roles).find(id => secret.roles[id] === "assassin"), human = S.players.find(p => !p.bot && isEvil(p.id));
+      S.killBy = isBot(aid) && human ? human.id : null; }
     else { S.q++; S.li = (S.li + 1) % n; S.team = []; S.rejects = 0; S.phase = "propose"; S.step++; }
     return true;
   }
   if (S.phase === "assassin"){
-    const aid = Object.keys(secret.roles).find(id => secret.roles[id] === "assassin");
+    const aid = S.killBy || Object.keys(secret.roles).find(id => secret.roles[id] === "assassin");
     const a = actOf(aid);
     if (a && a.kind === "kill" && inGame(a.target) && a.target !== aid){
       const hit = secret.roles[a.target] === "merlin";
@@ -654,7 +672,7 @@ async function startGame(){
   const ids = S.players.map(p => p.id), deal = {};
   for (const id of ids) if (!isLocal(id)) deal[id] = await seal({g: S.gameNo + 1, role: roles[id], sees: seesOf(id, roles, ids)}, me.keys && me.keys.priv, P[id].pub);
   secret = {roles}; talkSus = {}; botPlan.clear(); chatLog = [];
-  Object.assign(S, {gameNo: S.gameNo + 1, deal, li: crypto.getRandomValues(new Uint8Array(1))[0] % n, q: 0, rejects: 0, team: [], quests: [], hist: [], end: null, phase: "propose", step: S.step + 1});
+  Object.assign(S, {gameNo: S.gameNo + 1, deal, killBy: null, li: crypto.getRandomValues(new Uint8Array(1))[0] % n, q: 0, rejects: 0, team: [], quests: [], hist: [], end: null, phase: "propose", step: S.step + 1});
   pubState();
 }
 function hostDo(fn){ if (!isHost()) return; fn(); pubState(); tick(); }
@@ -691,7 +709,7 @@ const seatEls = new Map();
 let panelSig = "";
 function render(){
   const inRoom = !!room;
-  $("#landing").hidden = inRoom; $("#game").hidden = !inRoom; $("#mark").hidden = !inRoom; $("#codeBtn").hidden = !inRoom;
+  $("#landing").hidden = inRoom; $("#game").hidden = !inRoom; $("#mark").hidden = !inRoom; $("#codeBtn").hidden = !inRoom || ART;
   if (!inRoom) return;
   $("#codeTxt").textContent = room; $("#dot").className = "dot" + (connected ? " on" : "");
   const rb = $("#roleBtn"); rb.hidden = !(myDeal && S && S.phase !== "lobby" && inGame(me.id));
@@ -755,7 +773,9 @@ function centre(){
   return [S.end.winner === "good" ? "Good prevails" : "Evil triumphs", "Roles are revealed"];
 }
 // the Assassin seat this device acts for, if any
-function killer(){ if (!S || S.phase !== "assassin") return null; if (myDeal && myDeal.role === "assassin") return me.id;
+function killer(){ if (!S || S.phase !== "assassin") return null;
+  if (S.killBy) return S.killBy === me.id || (isHost() && isLocal(S.killBy)) ? S.killBy : null;
+  if (myDeal && myDeal.role === "assassin") return me.id;
   if (isHost() && secret) return S.players.map(p => p.id).find(id => isLocal(id) && !isBot(id) && secret.roles[id] === "assassin") || null; return null; }
 function doAct(id, a){ if (id === me.id) act(a); else localAct(id, a); }
 function seatClick(id){
@@ -775,16 +795,17 @@ function renderPanel(){
   const sigBase = [S.phase, S.step, S.gameNo, seated, host, hostAway, connected].join("|");
   if (S.phase === "lobby"){
     const prob = host ? optProblem() : "";
-    return setPanel(sigBase + JSON.stringify([S.players, S.opts, prob, Object.keys(P).length, !!(llm && llm.key), llmErr]), () => [
-      h("h3", null, host ? "Invite your friends" : seated ? "Waiting for " + nameOf(S.host) + " to start" : me.watch ? "This screen is watching the table" : n >= 10 ? "The table is full" : "Taking your seat…"), away,
-      inviteBox(),
+    return setPanel(sigBase + JSON.stringify([S.players, S.opts, prob, Object.keys(P).length, llmOn(), llmErr, sampleFn === null]), () => [
+      h("h3", null, ART ? "Seat your players" : host ? "Invite your friends" : seated ? "Waiting for " + nameOf(S.host) + " to start" : me.watch ? "This screen is watching the table" : n >= 10 ? "The table is full" : "Taking your seat…"), away,
+      ART ? h("p", null, "This copy runs on one device. Add bots, and seat anyone in the room to share this screen.") : inviteBox(),
       h("div", {class: "opts"}, OPTS.map(([k, label, side]) => h("button", {class: "opt " + side + (S.opts[k] ? " on" : ""), disabled: !host, "aria-pressed": String(!!S.opts[k]), onclick: () => hostDo(() => S.opts[k] = !S.opts[k])}, label))),
       h("p", null, "Merlin and the Assassin are always in play. ", n >= 5 && n <= 10 ? h("b", null, (n - EVIL[n]) + " good, " + EVIL[n] + " evil.") : "5 to 10 players."),
       host && h("button", {class: "btn primary", disabled: !!prob, onclick: startGame}, prob || "Deal the roles"),
-      host && h("p", null, "Keep this tab open while you play: your browser runs the table."),
+      host && !ART && h("p", null, "Keep this tab open while you play: your browser runs the table."),
       host && h("div", null, h("label", {for: "seatIn"}, "Someone in the room without a phone?"), h("div", {class: "linkbox"}, h("input", {type: "text", id: "seatIn", maxlength: 14, placeholder: "Their name", onkeydown: e => { if (e.key === "Enter") addSeat(); }}), h("button", {class: "btn", disabled: n >= 10, onclick: addSeat}, "Seat them"))),
       host && h("button", {class: "btn", disabled: n >= 10, onclick: addBot}, "Add a bot player"),
-      host && h("details", {id: "llmBox"}, h("summary", null, llm && llm.key ? "Claude-powered bots: on" : "Make the bots think with Claude"),
+      host && ART && h("p", {class: llmOn() ? "" : "warn"}, llmOn() ? "Bots think and talk with Claude on your account. Claude asks your permission the first time a bot moves." : sampleFn === null && !llmErr ? "Checking whether Claude is available for the bots…" : "Claude isn't available here" + (llmErr ? " (" + llmErr + ")" : "") + ", so bots use built-in rules."),
+      host && !ART && h("details", {id: "llmBox"}, h("summary", null, llm && llm.key ? "Claude-powered bots: on" : "Make the bots think with Claude"),
         h("p", {style: "margin:8px 0;font-size:14px"}, "Paste an Anthropic API key and the bots plan, bluff and talk using Claude. The key is saved only in this browser and sent only to Anthropic. Every bot move is a small paid API call, so use a key with a spending limit. Without a key, bots follow built-in rules."),
         h("div", {style: "display:flex;flex-direction:column;gap:8px"}, h("input", {type: "password", id: "keyIn", placeholder: llm && llm.key ? "Key saved. Paste a new one to replace it" : "API key", autocomplete: "off", "aria-label": "Anthropic API key", style: "width:100%;background:rgba(0,0,0,.25);border:1px solid var(--line);border-radius:12px;padding:11px 12px"}),
           h("input", {type: "text", id: "modelIn", value: (llm && llm.model) || "claude-haiku-5-5", "aria-label": "Model name", style: "font-size:15px;padding:10px 12px"}),
@@ -827,15 +848,15 @@ function renderPanel(){
   }
   if (S.phase === "assassin"){
     const K = killer();
-    if (!K) return setPanel(sigBase, () => [h("h3", null, "Three quests succeeded"), h("p", null, "The Assassin gets one strike. If they name Merlin, evil wins."), away]);
+    if (!K) return setPanel(sigBase, () => [h("h3", null, "Three quests succeeded"), h("p", null, S.killBy ? nameOf(S.killBy) + " is choosing the strike for evil. If they name Merlin, evil wins." : "The Assassin gets one strike. If they name Merlin, evil wins."), away]);
     const sent = actOf(K);
-    return setPanel(sigBase + killPick + !!sent, () => [h("h3", null, K === me.id ? "Who is Merlin? Tap a seat." : nameOf(K) + " is the Assassin. Tap the seat they name."), h("p", null, killPick ? h("b", null, nameOf(killPick)) : "Talk it over with your allies first."), away,
+    return setPanel(sigBase + killPick + !!sent, () => [h("h3", null, S.killBy ? (K === me.id ? "The Assassin is a bot, so the strike is yours. Who is Merlin? Tap a seat." : nameOf(K) + " chooses the Assassin's strike. Tap the seat they name.") : K === me.id ? "Who is Merlin? Tap a seat." : nameOf(K) + " is the Assassin. Tap the seat they name."), h("p", null, killPick ? h("b", null, nameOf(killPick)) : "Talk it over with your allies first."), away,
       h("button", {class: "btn bad", disabled: !killPick || !!sent, onclick: () => doAct(K, {kind: "kill", target: killPick})}, killPick ? "Strike " + nameOf(killPick) : "Choose a target")]);
   }
   return setPanel(sigBase + "end", () => [
     h("h3", {class: S.end.winner === "good" ? "g" : "e"}, S.end.winner === "good" ? "Good wins" : "Evil wins"), h("p", null, S.end.reason, S.end.target ? " The Assassin struck " + nameOf(S.end.target) + "." : ""), away,
     h("div", {class: "roles"}, S.players.map(p => h("div", null, h("span", null, p.name), h("span", {class: ROLES[S.end.roles[p.id]].side === "good" ? "g" : "e"}, ROLES[S.end.roles[p.id]].n)))),
-    host ? h("button", {class: "btn primary", onclick: () => hostDo(() => { S.phase = "lobby"; S.deal = null; S.end = null; S.team = []; S.quests = []; S.hist = []; S.rejects = 0; S.q = 0; S.step++; })}, "Back to the lobby for another") : h("p", null, nameOf(S.host) + " can start another game.")
+    host ? h("button", {class: "btn primary", onclick: () => hostDo(() => { S.phase = "lobby"; S.deal = null; S.end = null; S.killBy = null; S.team = []; S.quests = []; S.hist = []; S.rejects = 0; S.q = 0; S.step++; })}, "Back to the lobby for another") : h("p", null, nameOf(S.host) + " can start another game.")
   ]);
 }
 let logSig = "";
@@ -936,7 +957,9 @@ window.FX = FX;
 /* ---------- talking: chat bubbles, bot voices, the mic ---------- */
 function bubble(id, text){ const el = seatEls.get(id); if (!el) return; const old = el.querySelector(".bub"); if (old) old.remove();
   const x = parseFloat(el.style.left), b = h("span", {class: "bub" + (x < 28 ? " l" : x > 72 ? " r" : "")}, text); el.append(b); setTimeout(() => b.remove(), 3800 + text.length * 45);
-  if (voices && isBot(id) && window.speechSynthesis){ try{ const u = new SpeechSynthesisUtterance(text); let hsh = 0; for (const ch of id) hsh = (hsh * 31 + ch.charCodeAt(0)) % 997;
+  let hsh = 0; for (const ch of id) hsh = (hsh * 31 + ch.charCodeAt(0)) % 997;
+  if (voices && isBot(id) && ART && ttsNS){ ttsNS.add([{text, voice: ["buttery", "airy", "glassy", "rounded"][hsh % 4]}]).catch(() => {}); }
+  else if (voices && isBot(id) && window.speechSynthesis){ try{ const u = new SpeechSynthesisUtterance(text);
     const pool = goodVoices(); if (pool.length) u.voice = pool[hsh % pool.length];
     u.pitch = .92 + (hsh % 5) * .05; u.rate = 1.02; speechSynthesis.speak(u); }catch(e){} } }
 // Rank the device's English voices: neural/premium ones first, novelty and compact ones never.
@@ -952,7 +975,7 @@ $("#sayBtn").onclick = () => { const i = $("#sayIn"); sendSay(i.value); i.value 
 $("#sayIn").addEventListener("keydown", e => { if (e.key === "Enter") $("#sayBtn").click(); });
 $("#voiceBtn").onclick = e => { voices = !voices; e.target.textContent = voices ? "Bot voices on" : "Bot voices off"; e.target.classList.toggle("on", voices); if (voices && window.speechSynthesis){ try{ speechSynthesis.speak(new SpeechSynthesisUtterance(" ")); }catch(x){} } };
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-if (SR){ const mb = $("#micBtn"); mb.hidden = false; let quietUntil = 0;
+if (SR && !ART){ const mb = $("#micBtn"); mb.hidden = false; let quietUntil = 0;
   const show = () => { mb.textContent = listening ? "Mic on" : "Mic off"; mb.classList.toggle("on", listening); };
   mb.onclick = () => { listening = !listening; show();
     if (!listening){ try{ rec && rec.stop(); }catch(e){} return; }
@@ -971,11 +994,12 @@ function susMap(viewer){ const r = secret.roles, m = {}; S.players.forEach(p => 
   m[viewer] = -9; return m; }
 function botTick(){ if (!isHost() || !secret || !S) return; const st = S.step, ph = S.phase;
   for (const p of S.players){ if (!p.bot) continue; const key = S.gameNo + ":" + st + ":" + p.id; if (botPlan.has(key)) continue;
-    const need = ph === "propose" ? leaderId() === p.id : ph === "vote" ? true : ph === "quest" ? S.team.includes(p.id) : ph === "assassin" ? secret.roles[p.id] === "assassin" : false;
+    const need = ph === "propose" ? leaderId() === p.id : ph === "vote" ? true : ph === "quest" ? S.team.includes(p.id) : ph === "assassin" ? secret.roles[p.id] === "assassin" && !S.killBy : false;
     if (!need) continue; botPlan.add(key);
-    setTimeout(() => { if (isHost() && S.step === st && S.phase === ph) botAct(p.id); }, (window.AVALON_FAST ? 60 : llm && llm.key ? 500 + Math.random() * 900 : 1100 + Math.random() * 2400 + (ph === "assassin" ? 3000 : ph === "propose" ? 1500 : 0))); } }
+    setTimeout(() => { if (isHost() && S.step === st && S.phase === ph) botAct(p.id); }, (window.AVALON_FAST ? 60 : llmOn() ? 500 + Math.random() * 900 : 1100 + Math.random() * 2400 + (ph === "assassin" ? 3000 : ph === "propose" ? 1500 : 0))); } }
 /* Claude-powered bots: the host's browser asks the Anthropic API for each bot's move and table talk. Rules are the fallback. */
 async function askClaude(system, user){
+  if (llm.sample){ const run = () => sampleFn.json(system + "\n\n" + user, {modelTier: "quick", cache: false}); const pr = llmQueue.then(run, run); llmQueue = pr.catch(() => {}); return pr; }   // one at a time, on the viewer's Claude
   const r = await fetch("https://api.anthropic.com/v1/messages", {method: "POST", headers: {"content-type": "application/json", "x-api-key": llm.key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true"},
     body: JSON.stringify({model: llm.model || "claude-haiku-5-5", max_tokens: 220, system, messages: [{role: "user", content: user}]})});
   if (!r.ok){ let msg = "HTTP " + r.status; try{ msg = (await r.json()).error.message || msg; }catch(e){} throw new Error(msg); }
@@ -1009,9 +1033,10 @@ async function llmAct(id){ const st = S.step, ph = S.phase, n = S.players.length
 async function llmReply(from, text){ const bots = S.players.filter(p => p.bot), low = " " + text.toLowerCase().replace(/[^a-z0-9' ]/g, " ") + " ", named = bots.find(p => low.includes(" " + p.name.toLowerCase() + " "));
   if (!named && Date.now() - lastReplyAt < 2500) return; lastReplyAt = Date.now(); const sp = named || pick(bots), b = briefing(sp.id);
   try{ const j = await askClaude(b.system, b.state + "\n\n" + nameOf(from) + " just said to the table: \"" + text + "\"\nReply in character with one short line (max 20 words)" + (named ? "." : ", or an empty string if it isn't worth a reply.") + " JSON: {\"say\":\"...\"}");
-    const t = String(j.say || "").trim().slice(0, 140); llmErr = ""; if (t && isHost()){ pushSay(sp.id, t); pubState(); } }catch(e){ llmErr = e.message; render(); } }
-function botAct(id){ if (!(llm && llm.key)) return botRule(id); const st = S.step;
-  llmAct(id).then(() => { llmErr = ""; }).catch(e => { llmErr = e.message; if (isHost() && S.step === st && !actOf(id)) botRule(id); render(); }); }
+    const t = String(j.say || "").trim().slice(0, 140); llmErr = ""; if (t && isHost()){ pushSay(sp.id, t); pubState(); } }catch(e){ llmFail(e); render(); } }
+function llmFail(e){ llmErr = (e && (e.message || e.code)) || "error"; if (e && /not_granted|sampling_disabled|not_declared|capability_disabled|capability_removed/.test(e.code || "")) llm = null; panelSig = ""; }
+function botAct(id){ if (!llmOn()) return botRule(id); const st = S.step;
+  llmAct(id).then(() => { llmErr = ""; }).catch(e => { llmFail(e); if (isHost() && S.step === st && !actOf(id)) botRule(id); render(); }); }
 function botRule(id){ const m = susMap(id), n = S.players.length, evil = isEvil(id), chat = Math.random() < .45, names = ids => list(ids.filter(x => x !== id).map(nameOf));
   if (S.phase === "propose"){ const team = S.players.map(p => p.id).sort((a, b) => m[a] - m[b] + (Math.random() - .5) * .3).slice(0, teamSize());
     if (chat) pushSay(id, team.length > 1 ? pick(["I'm taking " + names(team) + ". Trust me.", names(team) + " with me. Safe hands.", "My team: " + names(team) + "."]) : "I ride alone.");
@@ -1028,7 +1053,7 @@ function botRule(id){ const m = susMap(id), n = S.players.length, evil = isEvil(
     S.hist.forEach(e => { const bad = e.team.some(isEvil); good.forEach(g => { if (g in e.map) sc[g] += (e.map[g] !== bad) ? 1 : -.5; }); });
     const target = good.sort((a, b) => sc[b] - sc[a])[0]; pushSay(id, "My blade is for " + nameOf(target) + "."); return localAct(id, {kind: "kill", target}); } }
 function botsReact(from, text){ const bots = S.players.filter(p => p.bot); if (!bots.length || isBot(from)) return;
-  if (llm && llm.key) return void llmReply(from, text);
+  if (llmOn()) return void llmReply(from, text);
   const raw = text.toLowerCase(), low = " " + raw.replace(/[^a-z0-9' ]/g, " ") + " ", who = nameOf(from);
   const named = S.players.filter(p => low.includes(" " + p.name.toLowerCase() + " ")), target = named.find(p => p.id !== from);
   const neg = /(evil|traitor|\bsus|suspicious|suspect|lying|liar|\bspy|minion|shady|don'?t trust|do not trust|not trust)/.test(low), pos = !neg && /(trust|good|clean|loyal|safe|innocent|vouch)/.test(low);
@@ -1283,7 +1308,8 @@ $("#fbBtn").onclick = () => {
   $("#codeJoin").onclick = () => enter($("#codeIn").value, false);
   $("#nameIn").addEventListener("keydown", e => { if (e.key === "Enter") ($("#joinBtn").hidden ? $("#createBtn") : $("#joinBtn")).click(); });
   $("#codeIn").addEventListener("keydown", e => { if (e.key === "Enter") $("#codeJoin").click(); });
-  if (!window.mqtt) $("#err").textContent = "The realtime library didn't load. Reload the page.";
+  if (ART){ for (const id of ["#orRow", "#codeRow", "#fbBtn"]) $(id).hidden = true; $(".watch").hidden = true; $("#createBtn").textContent = "Start a table on this device"; }
+  else if (!window.mqtt) $("#err").textContent = "The realtime library didn't load. Reload the page.";
   document.addEventListener("visibilitychange", () => { if (!document.hidden && client && !connected) client.reconnect(); });
   render();
 })();
