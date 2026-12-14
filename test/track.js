@@ -1,0 +1,20 @@
+// Physical-board tracker in the Claude copy: tap results, read a photo through a stand-in for Claude, apply, undo.
+const {chromium}=require('playwright');const path=require('path');
+(async()=>{const b=await chromium.launch();const errs=[];const p=await (await b.newContext({viewport:{width:390,height:844}})).newPage();await p.route(/fonts\.|cdnjs/,r=>r.abort());
+ p.on('pageerror',e=>errs.push(e.message));
+ await p.addInitScript(()=>{window.__img=0;const sample=Object.assign(async()=>({text:'x',truncated:false}),{json:async(input,opts)=>{if(opts.images&&opts.images.length)window.__img++;return {quests:['success','fail','success','empty','empty'],voteTrack:3,confident:true,note:''};},limits:async()=>({maxPromptBytes:262144,images:{maxCount:4,maxInputBytes:2e7,mediaTypes:['image/jpeg','image/png']}})});window.claude={use:async n=>n==='sample'?sample:null};});
+ await p.goto('file://'+path.join(__dirname,'..','build','claude-copy.html'));await p.fill('#nameIn','Etash');await p.click('#createBtn');await p.waitForSelector('#seatIn');
+ await p.click('text=Track a physical board instead');await p.waitForFunction(()=>S.phase==='track');
+ await p.click('text=Team rejected');await p.click('button:has-text("Quest succeeded")');
+ let t=await p.evaluate(()=>JSON.stringify(S.tr));if(t!=='{"n":5,"quests":["s",null,null,null,null],"track":0}')errs.push('tap state '+t);
+ await p.evaluate(()=>{const v=document.querySelector('#veil');let n=0;while(!v.hidden&&n++<10)v.click();});
+ await p.waitForSelector('#camIn',{state:'attached'});
+ await p.setInputFiles('#camIn',{name:'board.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==','base64')});
+ await p.waitForSelector('#panel button:has-text("Apply")');const msg=await p.evaluate(()=>trMsg);await p.click('#panel button:has-text("Apply")');
+ t=await p.evaluate(()=>JSON.stringify({tr:S.tr,img:window.__img}));console.log('tracker:',msg,t);
+ if(!t.includes('"quests":["s","f","s",null,null],"track":2')||!t.includes('"img":1'))errs.push('photo state '+t);
+ await p.evaluate(()=>{const v=document.querySelector('#veil');let n=0;while(!v.hidden&&n++<10)v.click();});
+ await p.click('#panel button:has-text("Undo")');t=await p.evaluate(()=>JSON.stringify(S.tr.quests));if(t!=='["s",null,null,null,null]')errs.push('undo '+t);
+ await p.screenshot({path:'/tmp/track.png'});
+ console.log('errors:',errs.length?errs:'none');await b.close();process.exit(errs.length?1:0);
+})().catch(e=>{console.error('FAIL',e.message.slice(0,400));process.exit(1)});

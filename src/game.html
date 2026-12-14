@@ -277,6 +277,8 @@ header::after{content:"";position:absolute;left:0;right:0;bottom:-6px;height:32p
 .rolechip.g{background:linear-gradient(160deg,#3f6fc0,#1f3f7d)} .rolechip.e{background:linear-gradient(160deg,#b5402c,#6d170d)}
 header{flex-wrap:wrap}
 .nm{font-size:14.5px;max-width:88px}
+#camView{width:100%;max-height:220px;object-fit:cover;border-radius:14px;border:2px solid var(--gold);background:#000}
+.camlabel{display:block;text-align:center;text-transform:none;letter-spacing:0;font-size:17px;margin:0;cursor:pointer;line-height:1.3}
 .sec{margin:0 0 6px;font:700 12px var(--body);letter-spacing:1.5px;text-transform:uppercase;color:var(--dim)}
 #chat{max-height:190px;overflow-y:auto;background:var(--night-2);border:1px solid var(--line);border-radius:12px;padding:8px 12px;display:flex;flex-direction:column;gap:5px;font-size:15px}
 #chat div{overflow-wrap:anywhere} #chat b{color:var(--gold);font-weight:700} #chat b.bot{color:var(--azure)}
@@ -345,6 +347,7 @@ header{flex-wrap:wrap}
 
   <section id="game" hidden>
     <div class="table" id="table"><div class="felt"><div class="bd"><h2 id="cH"></h2><div class="quests" id="quests"></div><div class="vt"><span class="rej">Vote track</span><div class="pips" id="pips"></div></div><p id="cP"></p></div></div></div>
+    <video id="camView" playsinline muted hidden></video>
     <div id="panel"></div>
     <div class="talk" id="talk"><input type="text" id="sayIn" maxlength="140" placeholder="Say something to the table" aria-label="Say something to the table" autocomplete="off"><button class="btn" id="sayBtn">Say</button><button class="chip" id="micBtn" hidden>Mic off</button><button class="chip" id="voiceBtn">Bot voices off</button></div>
     <section id="chatBox" hidden><h3 class="sec">Table talk</h3><div id="chat" tabindex="0" aria-label="Table talk history"></div></section>
@@ -460,14 +463,16 @@ let mySay = null, lastSay = {}, seenSay = null, talkSus = {}, voices = false, li
 const botPlan = new Set();
 let llm = store.get("avalon:llm"), llmErr = "", chatLog = [], lastReplyAt = 0;   // the key lives only in this browser's storage
 const ART = !!(window.claude && typeof window.claude.use === "function");   // running as a page inside Claude
-let sampleFn = null, llmQueue = Promise.resolve(), ttsNS = null;
+let sampleFn = null, llmQueue = Promise.resolve(), ttsNS = null, sampleImages = false;
+let trUndo = [], trMsg = "", trPending = null, trSeen = null;   // physical-board tracker
+const visionOn = () => ART ? !!(sampleFn && sampleImages) : !!(llm && llm.key);
 const llmOn = () => !!(llm && (llm.key || (llm.sample && sampleFn)));
 if (ART){ window.claude.use("tts").then(t => { ttsNS = t; }, () => {});
   window.claude.use("dictation").then(d => { if (!d) return; const mb = document.querySelector("#micBtn"); mb.hidden = false; mb.textContent = "Tap to speak";
     d.onFinal(({text}) => { sendSay(text); d.stop().catch(() => {}); });
     d.onState(({state}) => { listening = state === "listening"; mb.textContent = listening ? "Listening…" : "Tap to speak"; mb.classList.toggle("on", listening); });
     mb.onclick = () => { (listening ? d.stop() : d.start()).catch(() => {}); }; }, () => {}); }
-if (ART){ llm = null; window.claude.use("sample").then(fn => { sampleFn = fn; if (fn) llm = {sample: true}; panelSig = ""; if (room) render(); }, () => {}); }
+if (ART){ llm = null; window.claude.use("sample").then(fn => { sampleFn = fn; if (fn){ llm = {sample: true}; (fn.limits ? fn.limits() : Promise.resolve(null)).then(l => { sampleImages = !!(l && l.images); panelSig = ""; if (room) render(); }, () => {}); } panelSig = ""; if (room) render(); }, () => {}); }
 const BOT_NAMES = ["Arjun","Meera","Kabir","Tara","Vikram","Leela","Rohan","Asha","Kiran"];
 const isBot = id => !!(S && S.players.some(p => p.id === id && p.bot));
 const isEvil = id => ROLES[secret.roles[id]].side === "evil";
@@ -705,6 +710,7 @@ async function sealedAct(kind, payload){
 async function onState(){
   if (S.gameNo !== seenGame){ seenGame = S.gameNo; seenHist = S.hist.length; seenQuests = S.quests.length; seenEnd = !!S.end; myDeal = null; }
   if (S.step !== draftStep){ draftStep = S.step; draft = []; killPick = null; myPick = null; }
+  if (S.phase === "track"){ const now = S.tr.quests.slice(); if (trSeen) now.forEach((x, i) => { if (x && !trSeen[i]) reveals.push({t: "trq", ok: x === "s", i: i + 1}); }); trSeen = now; } else trSeen = null;
   while (seenHist < S.hist.length) reveals.push({t: "vote", e: S.hist[seenHist++]});
   while (seenQuests < S.quests.length) reveals.push({t: "quest", e: S.quests[seenQuests++], i: seenQuests});
   if (S.end && !seenEnd){ seenEnd = true; reveals.push({t: "end"}); }
@@ -738,14 +744,14 @@ function render(){
   }
   const n = S.players.length, playing = S.phase !== "lobby";
   // quest track
-  const sizes = TEAM[Math.min(10, Math.max(5, n))];
+  const track = S.phase === "track", nn = track ? S.tr.n : n, sizes = TEAM[Math.min(10, Math.max(5, nn))];
   const qs_ = $("#quests"); if (qs_.children.length !== 5) qs_.replaceChildren(...sizes.map(() => h("div", {class: "q"}, h("i"), h("small"))));
-  sizes.forEach((sz, i) => { const el = qs_.children[i], r = playing && S.quests[i];
-    el.className = "q" + (r ? (r.ok ? " won" : " lost") : playing && S.phase !== "end" && S.phase !== "assassin" && i === S.q ? " now" : "");
-    if (r) el.firstChild.replaceChildren(icon(r.ok ? "sword" : "cross")); else el.firstChild.textContent = sz; el.lastChild.textContent = needFails(n, i) === 2 ? "2 FAILS" : "";
+  sizes.forEach((sz, i) => { const el = qs_.children[i], r = track ? (S.tr.quests[i] ? {ok: S.tr.quests[i] === "s", fails: S.tr.quests[i] === "s" ? 0 : 1} : null) : playing && S.quests[i];
+    el.className = "q" + (r ? (r.ok ? " won" : " lost") : track ? (i === S.tr.quests.indexOf(null) ? " now" : "") : playing && S.phase !== "end" && S.phase !== "assassin" && i === S.q ? " now" : "");
+    if (r) el.firstChild.replaceChildren(icon(r.ok ? "sword" : "cross")); else el.firstChild.textContent = sz; el.lastChild.textContent = needFails(nn, i) === 2 ? "2 FAILS" : "";
     el.title = "Quest " + (i+1) + ": " + sz + " knights" + (r ? (r.ok ? ", succeeded" : ", failed with " + r.fails + " fail" + (r.fails === 1 ? "" : "s")) : ""); });
   const pips = $("#pips"); if (pips.children.length !== 5) pips.replaceChildren(...[1,2,3,4,5].map(i => h("span", null, i)));
-  [...pips.children].forEach((el, i) => el.className = !playing || S.phase === "end" || S.phase === "assassin" ? "" : i < S.rejects ? "on" : i === S.rejects ? "cur" : "");
+  [...pips.children].forEach((el, i) => el.className = track ? (i < S.tr.track ? "on" : i === S.tr.track ? "cur" : "") : !playing || S.phase === "end" || S.phase === "assassin" ? "" : i < S.rejects ? "on" : i === S.rejects ? "cur" : "");
 
   // seats
   const mi = Math.max(0, S.players.findIndex(p => p.id === me.id));
@@ -780,6 +786,8 @@ function render(){
 }
 function centre(){
   const n = S.players.length;
+  if (S.phase === "track"){ const w = S.tr.quests.filter(x => x === "s").length, l = S.tr.quests.filter(x => x === "f").length;
+    return w >= 3 ? ["Three quests won", "The Assassin's turn at the table"] : l >= 3 ? ["Evil wins", "Three quests failed"] : ["Quest " + (S.tr.quests.indexOf(null) + 1), "Live from the table"]; }
   if (S.phase === "lobby") return ["The Round Table", n + (n === 1 ? " knight" : " knights") + " seated"];
   if (S.phase === "propose") return ["Quest " + (S.q+1), nameOf(leaderId()) + " is choosing " + teamSize() + " knights"];
   if (S.phase === "vote") return ["The Vote", S.players.filter(p => actOf(p.id)).length + " of " + n + " votes in"];
@@ -819,6 +827,7 @@ function renderPanel(){
       host && !ART && h("p", null, "Keep this tab open while you play: your browser runs the table."),
       host && h("div", null, h("label", {for: "seatIn"}, "Someone in the room without a phone?"), h("div", {class: "linkbox"}, h("input", {type: "text", id: "seatIn", maxlength: 14, placeholder: "Their name", onkeydown: e => { if (e.key === "Enter") addSeat(); }}), h("button", {class: "btn", disabled: n >= 10, onclick: addSeat}, "Seat them"))),
       host && h("button", {class: "btn", disabled: n >= 10, onclick: addBot}, "Add a bot player"),
+      host && h("button", {class: "btn ghost", onclick: () => { trUndo = []; trMsg = ""; trPending = null; hostDo(() => { S.phase = "track"; S.tr = {n: Math.min(10, Math.max(5, S.players.length)), quests: [null, null, null, null, null], track: 0}; }); }}, "Track a physical board instead"),
       host && ART && h("p", {class: llmOn() ? "" : "warn"}, llmOn() ? "Bots think and talk with Claude on your account. Claude asks your permission the first time a bot moves." : sampleFn === null && !llmErr ? "Checking whether Claude is available for the bots…" : "Claude isn't available here" + (llmErr ? " (" + llmErr + ")" : "") + ", so bots use built-in rules."),
       host && !ART && h("details", {id: "llmBox"}, h("summary", null, llm && llm.key ? "Claude-powered bots: on" : "Make the bots think with Claude"),
         h("p", {style: "margin:8px 0;font-size:14px"}, "Paste an Anthropic API key and the bots plan, bluff and talk using Claude. The key is saved only in this browser and sent only to Anthropic. Every bot move is a small paid API call, so use a key with a spending limit. Without a key, bots follow built-in rules."),
@@ -830,6 +839,21 @@ function renderPanel(){
       host && n > 1 && h("details", null, h("summary", null, "Remove a player"), h("div", {class: "row", style: "margin-top:8px"}, S.players.filter(p => p.id !== me.id).map(p => h("button", {class: "btn ghost", onclick: () => hostDo(() => { kicked[p.id] = Date.now(); S.players = S.players.filter(x => x.id !== p.id); })}, p.name))))
     ]);
   }
+  if (S.phase === "track"){ const T = S.tr, cur = T.quests.indexOf(null), done = cur < 0 || T.quests.filter(x => x === "s").length >= 3 || T.quests.filter(x => x === "f").length >= 3;
+    if (!host) return setPanel(sigBase + JSON.stringify(T), () => [h("h3", null, nameOf(S.host) + " is tracking the physical board"), h("p", null, "Quest results and the vote track update here as they happen at the table."), away]);
+    return setPanel(sigBase + JSON.stringify(T) + trUndo.length + visionOn() + trMsg + !!trPending + !!cam, () => [
+      h("h3", null, "Tracking the physical board"),
+      h("div", {class: "row", style: "align-items:center"}, h("b", {style: "flex:1 1 90px"}, T.n + " players"), h("button", {class: "btn", disabled: T.n <= 5, onclick: () => trDo(t => t.n--)}, "Fewer"), h("button", {class: "btn", disabled: T.n >= 10, onclick: () => trDo(t => t.n++)}, "More")),
+      !done && h("p", null, h("b", null, "Quest " + (cur + 1)), " result:"),
+      !done && h("div", {class: "row"}, h("button", {class: "btn good", onclick: () => trDo(t => { t.quests[cur] = "s"; t.track = 0; })}, "Quest succeeded"), h("button", {class: "btn bad", onclick: () => trDo(t => { t.quests[cur] = "f"; t.track = 0; })}, "Quest failed")),
+      !done && h("div", {class: "row"}, h("button", {class: "btn", disabled: T.track >= 4, onclick: () => trDo(t => t.track++)}, "Team rejected"), h("button", {class: "btn", disabled: !T.track, onclick: () => trDo(t => t.track = 0)}, "Reset vote track")),
+      visionOn() ? h("label", {class: "btn primary camlabel", for: "camIn"}, "Read the board from a photo", h("input", {type: "file", accept: "image/*", capture: "environment", id: "camIn", hidden: true, onchange: e => readBoard(e.target.files[0])})) : h("p", null, ART ? "Photo reading isn't available in this view, so tap results in by hand." : "To read the board from a photo, add an API key under Claude-powered bots in the lobby, or use the copy inside Claude."),
+      visionOn() && !ART && navigator.mediaDevices && h("button", {class: "btn" + (cam ? " picked" : ""), onclick: () => cam ? camStop() : camStart()}, cam ? "Stop watching" : "Watch the board live with this camera"),
+      ART && h("p", null, "A live camera can't run inside Claude. Photos work here; live watching is on etash.me/avalon with an API key."),
+      trMsg && h("p", {class: trPending || cam ? "" : "warn"}, trMsg),
+      trPending && h("div", {class: "row"}, h("button", {class: "btn primary", onclick: () => { const pd = trPending; trPending = null; trMsg = ""; trDo(t => { t.quests = pd.quests; if (pd.track != null) t.track = pd.track; }); }}, "Apply"), h("button", {class: "btn", onclick: () => { trPending = null; trMsg = ""; panelSig = ""; render(); }}, "Discard")),
+      h("div", {class: "row"}, h("button", {class: "btn ghost", disabled: !trUndo.length, onclick: () => hostDo(() => { S.tr = trUndo.pop(); })}, "Undo"), h("button", {class: "btn ghost", onclick: () => { camStop(); hostDo(() => { S.phase = "lobby"; S.tr = null; }); }}, "Back to the lobby"))
+    ]); }
   if (!seated) return setPanel(sigBase + "spec", () => [h("h3", null, "A game is under way"), h("p", null, me.watch ? "This screen shows the board for the room. Votes and quest results appear here for everyone." : "You're watching this one. You'll be seated when the next game starts."), away]);
   if (S.phase === "propose"){
     const L = leaderId(), need = teamSize();
@@ -1245,6 +1269,9 @@ function nextReveal(){
       if (won === 2 || lost === 2){ FX.leap(d + .5); cap = "Hanuman leaps the sea!"; } }
     else { FX.fire(r.e.fails > 1 || lost === 2 ? 1.8 : 1, d); cap = r.e.fails > 1 ? "Lanka burns twice over" : "Lanka burns"; }
     cine(Object.assign({g3: r.e.ok ? "success" : "fail", g3opt: {cards: k, fails: r.e.fails}, icon: r.e.ok ? "sword" : "blades", title: r.e.ok ? "Quest Succeeded" : "Quest Failed", sub: cap, ms: 4200}, r.e.ok ? TONE.good : TONE.evil), d + .15);
+  } else if (r.t === "trq"){ node = h("div", {class: "sheet"}, h("p", {class: "fl"}, "Quest " + r.i + " at the table")); ms = 5200;
+    if (r.ok){ FX.arrows(14, .3); FX.petals(60, .6); } else FX.fire(1, .3);
+    cine(Object.assign({g3: r.ok ? "success" : "fail", icon: r.ok ? "sword" : "blades", title: r.ok ? "Quest Succeeded" : "Quest Failed", sub: r.ok ? "The arrows of Ayodhya fly true" : "Lanka burns", ms: 4200}, r.ok ? TONE.good : TONE.evil), .15);
   } else if (r.t === "end"){ node = h("div", {class: "sheet"}, h("h2", {class: S.end.winner === "good" ? "g" : "e"}, S.end.winner === "good" ? "Good prevails" : "Evil triumphs"), h("p", {class: "fl"}, S.end.reason)); ms = 7000;
     const good = S.end.winner === "good", struck = !!S.end.target; let cap;
     if (struck) FX.strike(!good, .3);
@@ -1255,6 +1282,46 @@ function nextReveal(){
   if (r.t === "role" && isHost() && S.players.some(p => p.local)) node.append(h("p", {class: "warn"}, "Then use Show a role in private, below the table, for each person sharing this device."));
   openVeil(node, ms, () => { revealing = false; nextReveal(); });
 }
+function trDo(fn){ hostDo(() => { trUndo.push(JSON.parse(JSON.stringify(S.tr))); if (trUndo.length > 30) trUndo.shift(); fn(S.tr); }); }
+async function shrink(file){ const bmp = await createImageBitmap(file), k = Math.min(1, 1400 / Math.max(bmp.width, bmp.height)), c = document.createElement("canvas"); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height); return c.toDataURL("image/jpeg", .85).split(",")[1]; }
+const BOARD_PROMPT = "This photo shows the game board of The Resistance: Avalon during a game. The board has five quest spaces in a row, numbered 1 to 5. Each quest space is either empty or covered by a round result token: a success token (usually blue) or a fail token (usually red). The board also has a vote track of five spaces with a marker on one of them; space 1 means no team has been rejected yet this round. Read the board carefully. If the board is not clearly visible, say so. Reply with only JSON: {\"quests\":[five values, each \"success\", \"fail\" or \"empty\", for quests 1 to 5],\"voteTrack\":the marker's space number 1-5 or null if you cannot see it,\"confident\":true or false,\"note\":\"one short sentence if anything is unclear\"}";
+async function askBoard(file){ let j;
+  if (ART) j = await sampleFn.json(BOARD_PROMPT, {images: [file], modelTier: "default", cache: false});
+  else { const r = await fetch("https://api.anthropic.com/v1/messages", {method: "POST", headers: {"content-type": "application/json", "x-api-key": llm.key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true"},
+      body: JSON.stringify({model: llm.model || "claude-haiku-5-5", max_tokens: 300, messages: [{role: "user", content: [{type: "image", source: {type: "base64", media_type: "image/jpeg", data: await shrink(file)}}, {type: "text", text: BOARD_PROMPT}]}]})});
+    if (!r.ok){ let msg = "HTTP " + r.status; try{ msg = (await r.json()).error.message || msg; }catch(e){} throw new Error(msg); }
+    const txt = ((await r.json()).content || []).map(c => c.text || "").join(""), x = txt.indexOf("{"), y = txt.lastIndexOf("}"); if (x < 0 || y < x) throw new Error("Unreadable reply"); j = JSON.parse(txt.slice(x, y + 1)); }
+  const qs = (Array.isArray(j.quests) ? j.quests : []).slice(0, 5).map(v => /succ/i.test(v) ? "s" : /fail/i.test(v) ? "f" : null); while (qs.length < 5) qs.push(null);
+  const vt = Number(j.voteTrack), okVt = vt >= 1 && vt <= 5;
+  return {quests: qs, track: okVt ? vt - 1 : null, sure: j.confident !== false, note: String(j.note || "").slice(0, 120),
+    text: qs.map((v, i) => "Q" + (i + 1) + " " + (v === "s" ? "won" : v === "f" ? "lost" : "open")).join(", ") + (okVt ? ". Vote track on " + vt : ". Vote track unclear") + "."}; }
+async function readBoard(file){ if (!file || !isHost()) return; trMsg = "Claude is reading the photo…"; trPending = null; panelSig = ""; render();
+  try{ const r = await askBoard(file); trPending = {quests: r.quests, track: r.track}; trMsg = "Claude read: " + r.text + (r.sure ? "" : " It wasn't sure" + (r.note ? ": " + r.note : ".")) + " Apply it?"; }
+  catch(e){ trMsg = "Couldn't read the photo (" + ((e && (e.message || e.code)) || "error") + "). Use the buttons instead."; }
+  panelSig = ""; render(); }
+/* Live watch: this device's camera looks at the board; a frame goes to Claude only when the picture has changed and is steady. */
+let cam = null;
+function camSig(v){ const c = document.createElement("canvas"); c.width = 32; c.height = 24; const x = c.getContext("2d"); x.drawImage(v, 0, 0, 32, 24); const d = x.getImageData(0, 0, 32, 24).data, g = new Uint8Array(768); for (let i = 0; i < 768; i++) g[i] = (d[i*4] + d[i*4+1] + d[i*4+2]) / 3; return g; }
+const camDiff = (a, b) => { if (!a || !b) return 255; let t = 0; for (let i = 0; i < 768; i++) t += Math.abs(a[i] - b[i]); return t / 768; };
+async function camStart(){ if (cam || !isHost()) return; const v = $("#camView");
+  try{ const stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: {ideal: "environment"}, width: {ideal: 1280}}, audio: false}); v.srcObject = stream; v.hidden = false; await v.play();
+    cam = {stream, prev: null, sent: null, busy: false, reads: 0, timer: setInterval(camTick, 4000)}; trMsg = "Watching the board. Keep the whole board in view."; }
+  catch(e){ trMsg = "Couldn't open the camera (" + (e.name || e.message || "blocked") + "). Use a photo or the buttons instead."; }
+  panelSig = ""; render(); }
+function camStop(){ if (!cam) return; clearInterval(cam.timer); cam.stream.getTracks().forEach(t => t.stop()); cam = null; const v = $("#camView"); v.hidden = true; v.srcObject = null; trMsg = ""; panelSig = ""; if (room) render(); }
+async function camTick(){ if (!cam || cam.busy || !isHost() || !S || S.phase !== "track"){ if (cam && S && S.phase !== "track") camStop(); return; }
+  const v = $("#camView"); if (!v.videoWidth) return; const sig = camSig(v), steady = camDiff(sig, cam.prev) < 4, changed = camDiff(sig, cam.sent) > 6; cam.prev = sig;
+  if (!steady || !changed) return;                       // hands still moving, or nothing new since the last read
+  cam.busy = true; cam.sent = sig;
+  try{ const k = Math.min(1, 1400 / Math.max(v.videoWidth, v.videoHeight)), c = document.createElement("canvas"); c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k); c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
+    const blob = await new Promise(res => c.toBlob(res, "image/jpeg", .85)), r = await askBoard(blob); if (!cam) return; cam.reads++;
+    if (!r.sure){ trMsg = "Watching. Claude can't see the board clearly" + (r.note ? ": " + r.note : "."); }
+    else { const T = S.tr, quests = T.quests.map((x, i) => x || r.quests[i]), track = r.track == null ? T.track : r.track;   // tokens are only ever added
+      if (quests.join() !== T.quests.join() || track !== T.track) trDo(t => { t.quests = quests; t.track = track; });
+      trMsg = "Watching. Claude sees: " + r.text; } }
+  catch(e){ trMsg = "Watching, but the last read failed (" + ((e && (e.message || e.code)) || "error") + ")."; }
+  if (cam) cam.busy = false; panelSig = ""; render(); }
 function addBot(){ if (S.players.length >= 10) return; const free = BOT_NAMES.filter(nm => !S.players.some(p => p.name === nm)); hostDo(() => S.players.push({id: "b_" + rid(6), name: free.length ? pick(free) : "Bot " + rid(2), local: true, bot: true})); }
 function addSeat(){ const i = $("#seatIn"), nm = i.value.trim().slice(0, 14); if (!nm || S.players.length >= 10) return; hostDo(() => S.players.push({id: "t_" + rid(6), name: nm, local: true})); }
 function handoff(id, build){ if (revealing || modal) return; modal = true;
