@@ -11,6 +11,8 @@ const {chromium}=require('playwright');
  await p.waitForTimeout(300);await dismiss();
  const bot=await p.evaluate(()=>S.players.find(x=>x.bot).name);await p.fill('#sayIn','I think '+bot+' is evil');await p.click('#sayBtn');
  await p.waitForFunction(()=>(S.say||[]).length>=2,null,{timeout:5000});console.log('chat:',await p.evaluate(()=>S.say.map(x=>nameOf(x.id)+': '+x.t).join(' | ')));
+ // reset mid-game (two taps), then deal again
+ if(!process.env.MOCK_LLM){await p.click('#resetBtn');await p.click('#resetBtn');await p.waitForFunction(()=>S.phase==='lobby'&&S.players.length===5&&!S.hist.length);await p.click('text=Deal the roles');await p.waitForFunction(()=>S.phase==='propose');await p.waitForTimeout(300);await dismiss();console.log('reset ok');}
  let shot=false;
  for(let g=0;g<200;g++){await p.waitForTimeout(150);
   if(!shot&&await p.evaluate(()=>!document.querySelector('#cine').hidden)){await p.waitForTimeout(1500);await p.screenshot({path:'/tmp/shot-cine.png'});shot=true;}

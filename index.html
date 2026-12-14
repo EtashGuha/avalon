@@ -353,7 +353,7 @@ header{flex-wrap:wrap}
     <section id="chatBox" hidden><h3 class="sec">Table talk</h3><div id="chat" tabindex="0" aria-label="Table talk history"></div></section>
     <details id="log" hidden open><summary>Vote log</summary><div id="logList"></div><p class="note2">Ring: on the team. Gold outline: the leader who proposed it.</p></details>
   </section>
-  <footer class="foot"><button class="chip" id="fbBtn">Feedback chat</button></footer>
+  <footer class="foot"><button class="chip" id="resetBtn" hidden>Reset game</button> <button class="chip" id="fbBtn">Feedback chat</button></footer>
 </div>
 <div id="veil" class="veil" hidden></div>
 <div id="cine" hidden aria-hidden="true"></div>
@@ -792,6 +792,7 @@ function render(){
 
   // centre of the table
   const [H, Ptxt] = centre(); $("#cH").textContent = H; $("#cP").textContent = Ptxt;
+  $("#resetBtn").hidden = !(isHost() && S.phase !== "lobby");
   renderPanel(); renderLog();
 }
 function centre(){
@@ -1362,6 +1363,14 @@ $("#rulesBtn").onclick = () => showModal(h("div", {class: "sheet rules"}, h("h2"
   h("p", null, "Merlin knows the traitors but must stay hidden: if good wins three quests, the Assassin gets one guess at Merlin and steals the game if right."),
   h("p", null, "Talk it out in your group chat or on a call. Tap anywhere to close.")));
 $("#codeBtn").onclick = e => copyLink($("#codeTxt"));
+// Host only: two taps, so a stray tap can't wipe a game. Keeps the seats; clears roles, quests and votes.
+let resetArm = 0;
+$("#resetBtn").onclick = e => { const b = e.currentTarget;
+  if (Date.now() > resetArm){ resetArm = Date.now() + 4000; b.textContent = "Tap again to reset"; b.classList.add("on"); setTimeout(() => { if (Date.now() >= resetArm){ b.textContent = "Reset game"; b.classList.remove("on"); } }, 4100); return; }
+  resetArm = 0; b.textContent = "Reset game"; b.classList.remove("on"); if (!isHost()) return;
+  reveals.length = 0; cineOff(); const v = $("#veil"); if (!v.hidden) v.click();
+  if (S.phase === "track") trDo(t => { t.quests = [null, null, null, null, null]; t.track = 0; });
+  else hostDo(() => { S.phase = "lobby"; S.deal = null; S.end = null; S.killBy = null; S.team = []; S.quests = []; S.hist = []; S.rejects = 0; S.q = 0; S.step++; }); };
 
 /* ---------- feedback chat: threads live as GitHub issues on the game's repo ---------- */
 const REPO = "EtashGuha/avalon", GH = "https://api.github.com/repos/" + REPO;
