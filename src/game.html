@@ -277,6 +277,18 @@ header::after{content:"";position:absolute;left:0;right:0;bottom:-6px;height:32p
 .rolechip.g{background:linear-gradient(160deg,#3f6fc0,#1f3f7d)} .rolechip.e{background:linear-gradient(160deg,#b5402c,#6d170d)}
 header{flex-wrap:wrap}
 .nm{font-size:14.5px;max-width:88px}
+.sec{margin:0 0 6px;font:700 12px var(--body);letter-spacing:1.5px;text-transform:uppercase;color:var(--dim)}
+#chat{max-height:190px;overflow-y:auto;background:var(--night-2);border:1px solid var(--line);border-radius:12px;padding:8px 12px;display:flex;flex-direction:column;gap:5px;font-size:15px}
+#chat div{overflow-wrap:anywhere} #chat b{color:var(--gold);font-weight:700} #chat b.bot{color:var(--azure)}
+.note2{font-size:12.5px;color:var(--dim);margin:8px 0 0}
+.vlog{display:grid;gap:6px 5px;align-items:center;overflow-x:auto;margin-top:12px;padding:3px}
+.vq{font-size:12px;color:var(--dim);font-weight:700;white-space:nowrap}
+.vh{width:26px;height:26px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fbf2d8,#cdb785);color:#2a1c0c;display:grid;place-items:center;font:400 14px var(--display);justify-self:center}
+.vc{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:15px;justify-self:center}
+.vc.y{background:#f3ead2;color:#1f4f96} .vc.n{background:#17141c;color:#ff6f59;box-shadow:inset 0 0 0 1px #4a4550}
+.vc.t{box-shadow:0 0 0 2.5px var(--azure)} .vc.l{outline:2px solid var(--gold);outline-offset:3px}
+.vr{font-size:12px;font-weight:700;border-radius:999px;padding:4px 9px;white-space:nowrap;display:inline-flex;gap:4px;align-items:center;justify-self:start}
+.vr.g{background:var(--azure);color:#0c1830} .vr.e{background:var(--gules);color:#fff} .vr.x{border:1px solid var(--line);color:var(--dim)}
 .talk{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .talk input{flex:1 1 150px;padding:10px 12px;font-size:16px;min-width:0}
 .talk .btn{padding:9px 16px;min-height:44px}
@@ -335,7 +347,8 @@ header{flex-wrap:wrap}
     <div class="table" id="table"><div class="felt"><div class="bd"><h2 id="cH"></h2><div class="quests" id="quests"></div><div class="vt"><span class="rej">Vote track</span><div class="pips" id="pips"></div></div><p id="cP"></p></div></div></div>
     <div id="panel"></div>
     <div class="talk" id="talk"><input type="text" id="sayIn" maxlength="140" placeholder="Say something to the table" aria-label="Say something to the table" autocomplete="off"><button class="btn" id="sayBtn">Say</button><button class="chip" id="micBtn" hidden>Mic off</button><button class="chip" id="voiceBtn">Bot voices off</button></div>
-    <details id="log" hidden><summary>Vote log</summary><ol id="logList"></ol></details>
+    <section id="chatBox" hidden><h3 class="sec">Table talk</h3><div id="chat" tabindex="0" aria-label="Table talk history"></div></section>
+    <details id="log" hidden open><summary>Vote log</summary><div id="logList"></div><p class="note2">Ring: on the team. Gold outline: the leader who proposed it.</p></details>
   </section>
   <footer class="foot"><button class="chip" id="fbBtn">Feedback chat</button></footer>
 </div>
@@ -612,7 +625,9 @@ async function advance(){
   if (S.phase === "propose"){
     const a = actOf(leaderId());
     if (a && a.kind === "propose" && Array.isArray(a.team) && a.team.length === teamSize() && new Set(a.team).size === a.team.length && a.team.every(inGame)){
-      S.team = a.team.slice(); S.phase = "vote"; S.step++; return true;
+      S.team = a.team.slice();
+      if (S.rejects >= 4){ S.hist.push({q: S.q, leader: leaderId(), team: S.team, map: {}, ok: true, auto: true}); S.phase = "quest"; S.rejects = 0; S.step++; return true; }
+      S.phase = "vote"; S.step++; return true;
     }
     return false;
   }
@@ -830,7 +845,7 @@ function renderPanel(){
     const v = myPick && myPick.s === S.step ? myPick.v : null, left = n - S.players.filter(p => actOf(p.id)).length;
     return setPanel(sigBase + v + left, () => [
       h("h3", null, "Send " + list(S.team.map(nameOf)) + " on Quest " + (S.q+1) + "?"),
-      h("p", null, "Proposed by ", h("b", null, nameOf(leaderId())), ". ", S.rejects === 4 ? h("span", {class: "warn"}, "If this team is rejected, evil wins.") : "A majority must approve."), away,
+      h("p", null, "Proposed by ", h("b", null, nameOf(leaderId())), ". ", S.rejects === 3 ? "If this one is rejected too, the next team goes without a vote." : "A majority must approve."), away,
       h("div", {class: "toks"}, h("button", {class: "tok ok" + (v === 1 ? " picked" : ""), onclick: () => sealedAct("vote", {v: 1})}, icon("check"), "Approve"), h("button", {class: "tok no" + (v === 0 ? " picked" : ""), onclick: () => sealedAct("vote", {v: 0})}, icon("cross"), "Reject")),
       h("p", null, v == null ? "Votes are revealed together." : left ? "Vote sealed. Waiting for " + left + " more. You can still change it." : "Counting…")
     ]);
@@ -859,16 +874,23 @@ function renderPanel(){
     host ? h("button", {class: "btn primary", onclick: () => hostDo(() => { S.phase = "lobby"; S.deal = null; S.end = null; S.killBy = null; S.team = []; S.quests = []; S.hist = []; S.rejects = 0; S.q = 0; S.step++; })}, "Back to the lobby for another") : h("p", null, nameOf(S.host) + " can start another game.")
   ]);
 }
-let logSig = "";
+let logSig = "", chatSig = "";
 function renderLog(){
-  $("#log").hidden = !S.hist.length; const sig = S.gameNo + ":" + S.hist.length + ":" + S.quests.length; if (sig === logSig) return; logSig = sig;
+  // table talk: everything said this session, newest at the bottom
+  const says = S.say || [], cs = says.length + ":" + (says.length ? says[says.length - 1].n : 0);
+  $("#chatBox").hidden = !says.length;
+  if (cs !== chatSig){ chatSig = cs; const box = $("#chat"), stick = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+    box.replaceChildren(...says.map(x => h("div", null, h("b", {class: isBot(x.id) ? "bot" : ""}, nameOf(x.id) + ": "), x.t))); if (stick) box.scrollTop = box.scrollHeight; }
+  // vote log: one row per proposal, one token per player
+  $("#log").hidden = !S.hist.length; const sig = S.gameNo + ":" + S.hist.length + ":" + S.quests.length + ":" + S.players.length; if (sig === logSig) return; logSig = sig;
+  const ids = S.players.map(p => p.id), grid = h("div", {class: "vlog", style: "grid-template-columns:auto repeat(" + ids.length + ",minmax(28px,1fr)) auto", role: "table", "aria-label": "Votes by proposal"});
+  grid.append(h("span"), ...S.players.map(p => h("span", {class: "vh", title: p.name}, (p.name || "?").charAt(0).toUpperCase())), h("span"));
   let qi = 0;
-  $("#logList").replaceChildren(...S.hist.map(e => { const no = Object.keys(e.map).filter(id => !e.map[id]); const yes = Object.keys(e.map).length - no.length;
-    const q = e.ok ? S.quests[qi++] : null;
-    return h("li", null, "Quest " + (e.q+1) + ": " + nameOf(e.leader) + " proposed " + list(e.team.map(nameOf)) + ". ", h("b", {class: e.ok ? "g" : "e"}, (e.ok ? "Approved " : "Rejected ") + yes + " to " + no.length), no.length ? ", against: " + list(no.map(nameOf)) + "." : ".",
-      q ? h("b", {class: q.ok ? "g" : "e"}, q.ok ? " Quest succeeded" + (q.fails ? " despite " + q.fails + " fail." : ".") : " Quest failed with " + q.fails + " fail" + (q.fails === 1 ? "." : "s.")) : ""); }));
+  S.hist.forEach((e, n) => { const q = e.ok ? S.quests[qi++] : null, yes = ids.filter(x => e.map[x]).length, no = ids.filter(x => x in e.map && !e.map[x]).length;
+    grid.append(h("span", {class: "vq"}, "Q" + (e.q + 1) + (e.auto ? " auto" : "")), ...ids.map(id => !(id in e.map) ? h("span") : h("span", {class: "vc " + (e.map[id] ? "y" : "n") + (e.team.includes(id) ? " t" : "") + (e.leader === id ? " l" : ""), title: nameOf(id) + (e.map[id] ? " approved" : " rejected") + (e.team.includes(id) ? ", on the team" : "") + (e.leader === id ? ", leader" : "")}, icon(e.map[id] ? "check" : "cross"))),
+      !e.ok ? h("span", {class: "vr x"}, "Rejected " + yes + "–" + no) : !q ? h("span", {class: "vr x"}, "On the quest") : h("span", {class: "vr " + (q.ok ? "g" : "e")}, icon(q.ok ? "sword" : "blades"), q.ok ? (q.fails ? "Won, " + q.fails + " fail" : "Won") : "Lost, " + q.fails + " fail" + (q.fails === 1 ? "" : "s"))); });
+  $("#logList").replaceChildren(grid);
 }
-
 
 /* ---------- epic moments: arrows, fire, the leap, the ten-headed king, the lamps ---------- */
 const FX = (() => {
@@ -968,7 +990,7 @@ function goodVoices(){ const score = v => { const n = v.name;
       - (/compact|espeak|albert|bad news|bahh|bells|boing|bubbles|cellos|jester|organ|superstar|trinoids|whisper|wobble|zarvox|fred|junior|kathy|ralph|grandma|grandpa|eddy|flo|reed|rocko|sandy|shelley|good news/i.test(n) ? 200 : 0); };
   const vs = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang)).sort((a, b) => score(b) - score(a)); const top = vs.length ? score(vs[0]) : 0;
   return vs.filter(v => score(v) >= Math.max(0, top - 30)).slice(0, 4); }
-function pushSay(id, t){ chatLog.push(nameOf(id) + ": " + t); if (chatLog.length > 14) chatLog.shift(); S.say = (S.say || []).slice(-5).concat({id, t, n: Date.now() + Math.random()}); }
+function pushSay(id, t){ chatLog.push(nameOf(id) + ": " + t); if (chatLog.length > 14) chatLog.shift(); S.say = (S.say || []).slice(-79).concat({id, t, n: Date.now() + Math.random()}); }
 function hostHear(id, text){ if (!isHost()) return; pushSay(id, text); pubState(); botsReact(id, text); }
 function sendSay(text){ text = String(text || "").trim().slice(0, 140); if (!text || !S) return; if (isHost()) hostHear(me.id, text); else { mySay = {n: Date.now(), t: text}; announce(); } }
 $("#sayBtn").onclick = () => { const i = $("#sayIn"); sendSay(i.value); i.value = ""; };
@@ -1011,49 +1033,50 @@ function briefing(id){ const nm = nameOf(id), n = S.players.length, ids = S.play
   const r = secret.roles[id], R = ROLES[r], sees = seesOf(id, secret.roles, ids).map(nameOf);
   const know = !sees.length ? "You have no secret knowledge of anyone else." : r === "merlin" ? "You know these players are evil: " + list(sees) + "." : r === "percival" ? (sees.length > 1 ? "One of " + list(sees) + " is Merlin and the other is Morgana; you don't know which." : sees[0] + " is Merlin.") : "Your fellow evil players: " + list(sees) + ".";
   const system = "You are " + nm + ", playing Avalon (The Resistance: Avalon) with friends. Your secret role is " + R.n + " (" + R.side + "). " + R.d + " " + know +
-    " Rules: each round a leader proposes a quest team and everyone votes; a majority approves it. Team members secretly play Success or Fail; good players must play Success. Good wins with 3 successful quests unless the Assassin then names Merlin; evil wins with 3 failed quests or 5 rejected teams in a row." +
+    " Rules: each round a leader proposes a quest team and everyone votes; a majority approves it. Team members secretly play Success or Fail; good players must play Success. Good wins with 3 successful quests unless the Assassin then names Merlin; evil wins with 3 failed quests. After 4 rejected teams in a row the fifth proposal is approved automatically." +
     " Play to win for your side and reason from the vote and quest history. If you are evil, blend in, lie convincingly and never admit it. If you are Merlin, steer good players without making it obvious who you are." + style;
   const qi = []; let k = 0;
   const hist = S.hist.map(e => { const yes = ids.filter(x => e.map[x]).map(nameOf), no = ids.filter(x => x in e.map && !e.map[x]).map(nameOf), q = e.ok ? S.quests[k++] : null;
-    return "Quest " + (e.q + 1) + ": " + nameOf(e.leader) + " proposed " + list(e.team.map(nameOf)) + " -> " + (e.ok ? "approved" : "rejected") + " (approve: " + (yes.join(", ") || "none") + "; reject: " + (no.join(", ") || "none") + ")" + (q ? ". Quest " + (q.ok ? "SUCCEEDED" : "FAILED") + " with " + q.fails + " fail card(s)" : ""); });
+    return "Quest " + (e.q + 1) + ": " + nameOf(e.leader) + " proposed " + list(e.team.map(nameOf)) + " -> " + (e.auto ? "sent automatically as the fifth proposal" : e.ok ? "approved" : "rejected") + " (approve: " + (yes.join(", ") || "none") + "; reject: " + (no.join(", ") || "none") + ")" + (q ? ". Quest " + (q.ok ? "SUCCEEDED" : "FAILED") + " with " + q.fails + " fail card(s)" : ""); });
   const state = "Players in seat order: " + S.players.map(p => p.name + (p.id === id ? " (you)" : "")).join(", ") + ".\n" + n + " players: " + (n - EVIL[n]) + " good, " + EVIL[n] + " evil. Quest team sizes: " + TEAM[n].join(", ") + (n >= 7 ? " (quest 4 needs two Fail cards to fail)" : "") + ".\n" +
     "History so far:\n" + (hist.join("\n") || "(nothing yet)") + "\nNow: quest " + (S.q + 1) + ", leader " + nameOf(leaderId()) + ", " + S.rejects + " rejection(s) in a row.\nRecent table talk:\n" + (chatLog.join("\n") || "(none)");
   return {system, state}; }
 const idByName = nm => { const p = S.players.find(p => p.name.toLowerCase() === String(nm || "").trim().toLowerCase()); return p && p.id; };
 async function llmAct(id){ const st = S.step, ph = S.phase, n = S.players.length, b = briefing(id), line = j => String(j.say || "").trim().slice(0, 140), live = () => isHost() && S.step === st;
   if (ph === "quest" && !isEvil(id)) return localAct(id, {kind: "quest", c: 1});
-  if (ph === "propose"){ const K = teamSize(), j = await askClaude(b.system, b.state + "\n\nYou are the leader. Pick exactly " + K + " players for the quest team (you may include yourself). JSON: {\"team\":[\"name\",...],\"say\":\"a short line to the table, max 16 words\"}");
-    const team = [...new Set((j.team || []).map(idByName).filter(Boolean))]; if (team.length !== K) throw new Error("Bad team"); if (!live()) return; if (line(j)) pushSay(id, line(j)); return localAct(id, {kind: "propose", team}); }
-  if (ph === "vote"){ const j = await askClaude(b.system, b.state + "\n\n" + nameOf(leaderId()) + " proposes this team: " + list(S.team.map(nameOf)) + ". Vote. JSON: {\"approve\":true or false,\"say\":\"a short line to the table, or empty\"}");
-    if (typeof j.approve !== "boolean") throw new Error("Bad vote"); if (!live()) return; if (line(j) && leaderId() !== id) pushSay(id, line(j)); return localAct(id, {kind: "vote", v: j.approve ? 1 : 0}); }
+  if (ph === "propose"){ const K = teamSize(), j = await askClaude(b.system, b.state + "\n\nYou are the leader. Pick exactly " + K + " players for the quest team (you may include yourself). JSON: {\"team\":[\"name\",...]}");
+    const team = [...new Set((j.team || []).map(idByName).filter(Boolean))]; if (team.length !== K) throw new Error("Bad team"); if (!live()) return; return localAct(id, {kind: "propose", team}); }
+  if (ph === "vote"){ const j = await askClaude(b.system, b.state + "\n\n" + nameOf(leaderId()) + " proposes this team: " + list(S.team.map(nameOf)) + ". Vote. JSON: {\"approve\":true or false}");
+    if (typeof j.approve !== "boolean") throw new Error("Bad vote"); if (!live()) return; return localAct(id, {kind: "vote", v: j.approve ? 1 : 0}); }
   if (ph === "quest"){ const j = await askClaude(b.system, b.state + "\n\nYou are on the quest team with " + list(S.team.map(nameOf)) + ". This quest fails with " + needFails(n, S.q) + " Fail card(s). Do you play Fail? JSON: {\"fail\":true or false}");
     if (!live()) return; return localAct(id, {kind: "quest", c: j.fail ? 0 : 1}); }
-  if (ph === "assassin"){ const cand = S.players.filter(p => !isEvil(p.id)), j = await askClaude(b.system, b.state + "\n\nGood won three quests. You are the Assassin: name the one player you believe is Merlin. Candidates: " + cand.map(p => p.name).join(", ") + ". JSON: {\"target\":\"name\",\"say\":\"a short dramatic line\"}");
-    const target = idByName(j.target); if (!target || isEvil(target)) throw new Error("Bad target"); if (!live()) return; if (line(j)) pushSay(id, line(j)); return localAct(id, {kind: "kill", target}); } }
+  if (ph === "assassin"){ const cand = S.players.filter(p => !isEvil(p.id)), j = await askClaude(b.system, b.state + "\n\nGood won three quests. You are the Assassin: name the one player you believe is Merlin. Candidates: " + cand.map(p => p.name).join(", ") + ". JSON: {\"target\":\"name\"}");
+    const target = idByName(j.target); if (!target || isEvil(target)) throw new Error("Bad target"); if (!live()) return; return localAct(id, {kind: "kill", target}); } }
 async function llmReply(from, text){ const bots = S.players.filter(p => p.bot), low = " " + text.toLowerCase().replace(/[^a-z0-9' ]/g, " ") + " ", named = bots.find(p => low.includes(" " + p.name.toLowerCase() + " "));
   if (!named && Date.now() - lastReplyAt < 2500) return; lastReplyAt = Date.now(); const sp = named || pick(bots), b = briefing(sp.id);
-  try{ const j = await askClaude(b.system, b.state + "\n\n" + nameOf(from) + " just said to the table: \"" + text + "\"\nReply in character with one short line (max 20 words)" + (named ? "." : ", or an empty string if it isn't worth a reply.") + " JSON: {\"say\":\"...\"}");
+  try{ const j = await askClaude(b.system, b.state + "\n\n" + nameOf(from) + " just said to the table: \"" + text + "\"\nReply in character with one short line (max 20 words). JSON: {\"say\":\"...\"}");
     const t = String(j.say || "").trim().slice(0, 140); llmErr = ""; if (t && isHost()){ pushSay(sp.id, t); pubState(); } }catch(e){ llmFail(e); render(); } }
 function llmFail(e){ llmErr = (e && (e.message || e.code)) || "error"; if (e && /not_granted|sampling_disabled|not_declared|capability_disabled|capability_removed/.test(e.code || "")) llm = null; panelSig = ""; }
 function botAct(id){ if (!llmOn()) return botRule(id); const st = S.step;
   llmAct(id).then(() => { llmErr = ""; }).catch(e => { llmFail(e); if (isHost() && S.step === st && !actOf(id)) botRule(id); render(); }); }
 function botRule(id){ const m = susMap(id), n = S.players.length, evil = isEvil(id), chat = Math.random() < .45, names = ids => list(ids.filter(x => x !== id).map(nameOf));
   if (S.phase === "propose"){ const team = S.players.map(p => p.id).sort((a, b) => m[a] - m[b] + (Math.random() - .5) * .3).slice(0, teamSize());
-    if (chat) pushSay(id, team.length > 1 ? pick(["I'm taking " + names(team) + ". Trust me.", names(team) + " with me. Safe hands.", "My team: " + names(team) + "."]) : "I ride alone.");
+
     return localAct(id, {kind: "propose", team}); }
   if (S.phase === "vote"){ const others = S.team.filter(x => x !== id), worst = others.slice().sort((a, b) => m[b] - m[a])[0]; let v;
     if (evil) v = S.rejects >= 4 ? Math.random() < .5 : S.team.some(isEvil) ? Math.random() < .88 : Math.random() < .3;
     else v = S.rejects >= 4 || leaderId() === id || !others.length || m[worst] < .3 + Math.random() * .2;
-    if (chat && leaderId() !== id) pushSay(id, v ? pick(["Looks clean to me.", "I can live with this team.", "Approve. Let's ride."]) : worst && m[worst] > .2 ? pick(["Not with " + nameOf(worst) + " on it.", "I don't trust " + nameOf(worst) + "."]) : pick(["No. Something's off.", "I want a different team."]));
+
     return localAct(id, {kind: "vote", v: v ? 1 : 0}); }
   if (S.phase === "quest"){ let c = 1;
     if (evil){ const ev = S.team.filter(isEvil), need = needFails(n, S.q); c = need === 2 ? (ev.length >= 2 ? 0 : 1) : ev[0] === id || !isBot(ev[0]) ? (Math.random() < (S.quests.length ? .9 : .6) ? 0 : 1) : 1; }
     return localAct(id, {kind: "quest", c}); }
   if (S.phase === "assassin"){ const good = S.players.map(p => p.id).filter(x => !isEvil(x)), sc = {}; good.forEach(g => sc[g] = Math.random() * .8);
     S.hist.forEach(e => { const bad = e.team.some(isEvil); good.forEach(g => { if (g in e.map) sc[g] += (e.map[g] !== bad) ? 1 : -.5; }); });
-    const target = good.sort((a, b) => sc[b] - sc[a])[0]; pushSay(id, "My blade is for " + nameOf(target) + "."); return localAct(id, {kind: "kill", target}); } }
+    const target = good.sort((a, b) => sc[b] - sc[a])[0]; return localAct(id, {kind: "kill", target}); } }
 function botsReact(from, text){ const bots = S.players.filter(p => p.bot); if (!bots.length || isBot(from)) return;
-  if (llmOn()) return void llmReply(from, text);
+  const lowA = " " + text.toLowerCase().replace(/[^a-z0-9' ]/g, " ") + " ", addressed = bots.some(p => lowA.includes(" " + p.name.toLowerCase() + " ")) || /\b(bots?|everyone|everybody|anyone|you all|all of you|guys)\b/.test(lowA);
+  if (llmOn()){ if (addressed) llmReply(from, text); return; }
   const raw = text.toLowerCase(), low = " " + raw.replace(/[^a-z0-9' ]/g, " ") + " ", who = nameOf(from);
   const named = S.players.filter(p => low.includes(" " + p.name.toLowerCase() + " ")), target = named.find(p => p.id !== from);
   const neg = /(evil|traitor|\bsus|suspicious|suspect|lying|liar|\bspy|minion|shady|don'?t trust|do not trust|not trust)/.test(low), pos = !neg && /(trust|good|clean|loyal|safe|innocent|vouch)/.test(low);
@@ -1067,7 +1090,7 @@ function botsReact(from, text){ const bots = S.players.filter(p => p.bot); if (!
     line = !top ? "Hard to say." : S.quests.length || isEvil(sp.id) || secret.roles[sp.id] === "merlin" ? pick(["If I had to name someone, " + top.name + ".", "Keep an eye on " + top.name + "."]) : "Too early to tell. Let's see a quest first."; }
   else if (named.some(p => p.bot) || /\b(bots?|everyone|anyone|hello|hi|hey)\b/.test(low)){ sp = named.find(p => p.bot) || pick(bots);
     line = /(evil|merlin|role|traitor)/.test(low) ? pick(["Loyal to Arthur. Obviously.", "I'd never tell. But I'm on your side."]) : pick(["I'm listening.", "For Camelot!", "Let's get on with the quest."]); }
-  if (sp && line) setTimeout(() => { if (isHost()){ pushSay(sp.id, line); pubState(); } }, window.AVALON_FAST ? 30 : 900 + Math.random() * 1200); }
+  if (sp && line && addressed) setTimeout(() => { if (isHost()){ pushSay(sp.id, line); pubState(); } }, window.AVALON_FAST ? 30 : 900 + Math.random() * 1200); }
 
 /* ---------- real 3D scenes (three.js, loaded on demand; the CSS card is the fallback) ---------- */
 const G3 = (() => {
@@ -1204,13 +1227,13 @@ function nextReveal(){
   if (revealing || modal || !reveals.length) return;
   const r = reveals.shift(); revealing = true; let node, ms = 3600;
   if (r.t === "vote"){ const ids = S.players.map(p => p.id).filter(id => id in r.e.map);
-    node = h("div", {class: "sheet"}, h("p", {class: "fl"}, nameOf(r.e.leader) + " proposed " + list(r.e.team.map(nameOf))),
+    node = h("div", {class: "sheet"}, h("p", {class: "fl"}, nameOf(r.e.leader) + " proposed " + list(r.e.team.map(nameOf)) + (r.e.auto ? ". Fifth proposal in a row: the team goes without a vote." : "")),
       h("div", {class: "votes"}, ids.map((id, i) => h("div", {class: "vote" + (r.e.map[id] ? "" : " n"), style: "animation-delay:" + (i * 90) + "ms"}, h("span", null, nameOf(id)), h("b", null, r.e.map[id] ? "Approve" : "Reject")))),
       h("h2", {class: "late " + (r.e.ok ? "g" : "e"), style: "animation-delay:" + (ids.length * 90 + 250) + "ms"}, r.e.ok ? "Team approved" : "Team rejected"));
     ms = ids.length * 90 + 2600;
     cine(Object.assign({g3: r.e.ok ? "approve" : "reject", icon: r.e.ok ? "check" : "cross", title: r.e.ok ? "Approved" : "Rejected", ms: 1900}, r.e.ok ? TONE.good : TONE.evil), (ids.length * 90 + 900) / 1000); ms += 1500;
     let streak = 0; for (let i = S.hist.indexOf(r.e); i >= 0 && !S.hist[i].ok; i--) streak++;
-    if (streak === 4){ const d = (ids.length * 90 + 500) / 1000; FX.storm(d); ms += 1800; node.append(h("p", {class: "late epic", style: "animation-delay:" + (d * 1000 + 300) + "ms"}, "The sky darkens. One more rejection and Lanka wins.")); }
+    if (streak === 4){ const d = (ids.length * 90 + 500) / 1000; FX.storm(d); ms += 1800; node.append(h("p", {class: "late epic", style: "animation-delay:" + (d * 1000 + 300) + "ms"}, "The sky darkens. The next team rides without a vote.")); }
   } else if (r.t === "quest"){ const k = r.e.team.length, cards = shuffle(Array.from({length: k}, (_, i) => i < r.e.fails));
     node = h("div", {class: "sheet"}, h("p", {class: "fl"}, "Quest " + r.i + ": " + list(r.e.team.map(nameOf)) + " return"),
       h("div", {class: "flips"}, cards.map((f, i) => h("div", {class: "flip" + (f ? " f" : ""), style: "animation-delay:" + (500 + i * 550) + "ms"}, h("div", {class: "bk"}), h("div", {class: "ft"}, icon(f ? "blades" : "sword"))))),
@@ -1257,7 +1280,7 @@ function showModal(node){ if (revealing) return; modal = true; openVeil(node, 0,
 $("#roleBtn").onclick = () => { if (!showSecrets){ showSecrets = true; render(); return; } showModal(h("div", {class: "sheet"}, roleSheet().firstChild, h("button", {class: "btn", onclick: () => { showSecrets = false; render(); }}, "Hide my role on this screen"))); };
 $("#rulesBtn").onclick = () => showModal(h("div", {class: "sheet rules"}, h("h2", null, "How to play"),
   h("p", null, "Everyone gets a secret role. Good wants three quests to succeed; evil wants three to fail."),
-  h("p", null, "Each round the leader (the crown) picks a team. Everyone votes at once. A majority sends the team; otherwise the crown passes on. Five rejections in a row hands evil the win."),
+  h("p", null, "Each round the leader (the crown) picks a team. Everyone votes at once. A majority sends the team; otherwise the crown passes on. After four rejections in a row, the fifth team goes without a vote."),
   h("p", null, "Team members secretly play Success or Fail. Loyal knights must play Success. One Fail sinks a quest (two on Quest 4 with seven or more players)."),
   h("p", null, "Merlin knows the traitors but must stay hidden: if good wins three quests, the Assassin gets one guess at Merlin and steals the game if right."),
   h("p", null, "Talk it out in your group chat or on a call. Tap anywhere to close.")));
