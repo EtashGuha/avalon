@@ -292,7 +292,9 @@ header{flex-wrap:wrap}
 .vh{width:26px;height:26px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fbf2d8,#cdb785);color:#2a1c0c;display:grid;place-items:center;font:400 14px var(--display);justify-self:center}
 .vc{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:15px;justify-self:center}
 .vc.y{background:#f3ead2;color:#1f4f96} .vc.n{background:#17141c;color:#ff6f59;box-shadow:inset 0 0 0 1px #4a4550}
-.vc.t{box-shadow:0 0 0 2.5px var(--azure)} .vc.l{outline:2px solid var(--gold);outline-offset:3px}
+.vc.t{box-shadow:0 0 0 2.5px var(--azure)}
+.vc.went{background:#22345c;color:var(--azure)} .vc.went.l{outline:2px solid var(--gold)}
+.vdot{width:6px;height:6px;border-radius:50%;background:var(--line);justify-self:center} .vc.l{outline:2px solid var(--gold);outline-offset:3px}
 .vr{font-size:12px;font-weight:700;border-radius:999px;padding:4px 9px;white-space:nowrap;display:inline-flex;gap:4px;align-items:center;justify-self:start}
 .vr.g{background:var(--azure);color:#0c1830} .vr.e{background:var(--gules);color:#fff} .vr.x{border:1px solid var(--line);color:var(--dim)}
 .talk{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
@@ -325,6 +327,12 @@ header{flex-wrap:wrap}
 #cine .stage.low{align-self:end;margin-bottom:15vh}
 .sheet{perspective:900px}
 .rolecard{animation:summon 1.05s cubic-bezier(.2,.9,.2,1) both}
+/* the table in perspective */
+.table{perspective:900px;perspective-origin:50% 0%}
+.felt{transform:rotateX(27deg);transform-origin:50% 60%;box-shadow:inset 0 0 0 3px var(--bronze),inset 0 0 0 7px #ecdcae,inset 0 0 0 8px rgba(122,31,43,.7),inset 0 0 44px rgba(120,70,20,.32),0 0 0 5px #3d240d,0 0 0 7px var(--gold),0 9px 0 6px #2a1708,0 12px 0 7px #8a6529,0 40px 60px rgba(0,0,0,.65)}
+.seat{transform:translate(-50%,-50%) scale(var(--sc,1));transition:left .5s cubic-bezier(.2,.8,.2,1),top .5s cubic-bezier(.2,.8,.2,1),opacity .3s,transform .5s}
+.seat .av{box-shadow:0 0 0 3px var(--bronze),0 0 0 4px #3d240d,0 10px 12px rgba(0,0,0,.55)}
+.seat::after{content:"";position:absolute;left:50%;top:44px;width:44px;height:12px;margin-left:-22px;border-radius:50%;background:radial-gradient(rgba(0,0,0,.5),transparent 70%);z-index:-2}
 .hero{background:linear-gradient(180deg,#ffe29a,#f59a1b 70%,#c8501c);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 3px 0 #5a1730)}
 </style>
 </head>
@@ -343,8 +351,8 @@ header{flex-wrap:wrap}
     <div><label for="nameIn">Your name</label><input type="text" id="nameIn" maxlength="14" autocomplete="nickname" placeholder="Sir or Lady…"></div>
     <button class="btn primary" id="joinBtn" hidden></button>
     <button class="btn primary" id="createBtn">Open a new table</button>
-    <div class="or" id="orRow">or join one</div>
-    <div class="joinrow" id="codeRow"><input type="text" id="codeIn" maxlength="5" placeholder="CODE" aria-label="Table code" autocapitalize="characters" autocomplete="off"><button class="btn" id="codeJoin">Join</button></div>
+    <div class="or" id="orRow">or join by code</div>
+    <div class="joinrow" id="codeRow"><input type="text" id="codeIn" maxlength="5" placeholder="CODE" aria-label="Table code" autocapitalize="characters" autocomplete="off"><button class="btn" id="codeJoin">Join by code</button></div>
     <label class="watch"><input type="checkbox" id="watchIn"> Just watch on this screen (a shared TV or laptop)</label>
     <p class="err" id="err" role="alert"></p>
   </section>
@@ -355,7 +363,7 @@ header{flex-wrap:wrap}
     <div id="panel"></div>
     <div class="talk" id="talk"><input type="text" id="sayIn" maxlength="140" placeholder="Say something to the table" aria-label="Say something to the table" autocomplete="off"><button class="btn" id="sayBtn">Say</button><button class="chip" id="micBtn" hidden>Mic off</button><button class="chip" id="voiceBtn">Bot voices off</button></div>
     <section id="chatBox" hidden><h3 class="sec">Table talk</h3><div id="chat" tabindex="0" aria-label="Table talk history"></div></section>
-    <details id="log" hidden open><summary>Vote log</summary><div id="logList"></div><p class="note2">Ring: on the team. Gold outline: the leader who proposed it.</p></details>
+    <details id="log" hidden open><summary>Vote log</summary><div id="logList"></div><p class="note2">Ring: on the team. Gold outline: the leader who proposed it. Shield: went on a team sent without a vote.</p></details>
   </section>
   <footer class="foot"><button class="chip" id="resetBtn" hidden>Reset game</button> <button class="chip" id="fbBtn">Feedback chat</button></footer>
 </div>
@@ -778,7 +786,7 @@ function render(){
     if (!el){ el = h("button", {class: "seat", type: "button", onclick: () => seatClick(p.id)}, h("span", {class: "av"}, (() => { const c = icon("crown"); c.className += " crown"; return c; })(), (() => { const c = icon("shield"); c.className += " badge"; return c; })(), h("span", {class: "ini"}), h("span", {class: "tick"}, "✓"), h("span", {class: "know"})), h("span", {class: "nm"}), h("span", {class: "sub"}));
       seatEls.set(p.id, el); $("#table").append(el); }
     const a = 2 * Math.PI * (i - mi) / n;
-    el.style.left = (50 + 42.5 * Math.sin(a)) + "%"; el.style.top = (50 + 44 * Math.cos(a)) + "%";
+    const near = (1 + Math.cos(a)) / 2; el.style.left = (50 - (38 + 6 * near) * Math.sin(a)) + "%";   /* minus: the crown passes clockwise on screen */ el.style.top = (49 + 43 * Math.cos(a) - 4 * (1 - near)) + "%"; el.style.setProperty("--sc", (.8 + .32 * near).toFixed(3)); el.style.zIndex = String(2 + Math.round(near * 10));
     const A = actOf(p.id), done = (S.phase === "vote" && A && A.kind === "vote") || (S.phase === "quest" && A && A.kind === "quest");
     const role = S.end && S.end.roles[p.id];
     const known = showSecrets && myDeal && !S.end && playing && myDeal.sees.includes(p.id);
@@ -926,7 +934,7 @@ function renderLog(){
   grid.append(h("span"), ...S.players.map(p => h("span", {class: "vn", title: p.name}, p.name)), h("span"));
   let qi = 0; const tries = {};
   S.hist.forEach((e, n) => { tries[e.q] = (tries[e.q] || 0) + 1; const q = e.ok ? S.quests[qi++] : null, yes = ids.filter(x => e.map[x]).length, no = ids.filter(x => x in e.map && !e.map[x]).length;
-    grid.append(h("span", {class: "vq"}, "Quest " + (e.q + 1), h("small", null, e.auto ? "auto, team " + tries[e.q] : "team " + tries[e.q])), ...ids.map(id => !(id in e.map) ? h("span") : h("span", {class: "vc " + (e.map[id] ? "y" : "n") + (e.team.includes(id) ? " t" : "") + (e.leader === id ? " l" : ""), title: nameOf(id) + (e.map[id] ? " approved" : " rejected") + (e.team.includes(id) ? ", on the team" : "") + (e.leader === id ? ", leader" : "")}, icon(e.map[id] ? "check" : "cross"))),
+    grid.append(h("span", {class: "vq"}, "Quest " + (e.q + 1), h("small", null, e.auto ? "auto, team " + tries[e.q] : "team " + tries[e.q])), ...ids.map(id => e.auto ? (e.team.includes(id) ? h("span", {class: "vc went t", title: nameOf(id) + " went on the quest (no vote)"}, icon("shield")) : h("span", {class: "vdot", title: nameOf(id) + " stayed behind"})) : !(id in e.map) ? h("span") : h("span", {class: "vc " + (e.map[id] ? "y" : "n") + (e.team.includes(id) ? " t" : "") + (e.leader === id ? " l" : ""), title: nameOf(id) + (e.map[id] ? " approved" : " rejected") + (e.team.includes(id) ? ", on the team" : "") + (e.leader === id ? ", leader" : "")}, icon(e.map[id] ? "check" : "cross"))),
       !e.ok ? h("span", {class: "vr x"}, "Rejected " + yes + "–" + no) : !q ? h("span", {class: "vr x"}, "On the quest") : h("span", {class: "vr " + (q.ok ? "g" : "e")}, icon(q.ok ? "sword" : "blades"), q.ok ? (q.fails ? "Won, " + q.fails + " fail" : "Won") : "Lost, " + q.fails + " fail" + (q.fails === 1 ? "" : "s"))); });
   $("#logList").replaceChildren(grid);
 }
@@ -1270,7 +1278,7 @@ function nextReveal(){
       h("div", {class: "votes"}, ids.map((id, i) => h("div", {class: "vote" + (r.e.map[id] ? "" : " n"), style: "animation-delay:" + (i * 90) + "ms"}, h("span", null, nameOf(id)), h("b", null, r.e.map[id] ? "Approve" : "Reject")))),
       h("h2", {class: "late " + (r.e.ok ? "g" : "e"), style: "animation-delay:" + (ids.length * 90 + 250) + "ms"}, r.e.ok ? "Team approved" : "Team rejected"));
     ms = ids.length * 90 + 2600;
-    cine(Object.assign({g3: r.e.ok ? "approve" : "reject", icon: r.e.ok ? "check" : "cross", title: r.e.ok ? "Approved" : "Rejected", ms: 1900}, r.e.ok ? TONE.good : TONE.evil), (ids.length * 90 + 900) / 1000); ms += 1500;
+    cine(Object.assign({g3: r.e.ok ? "approve" : "reject", icon: r.e.ok ? "check" : "cross", title: r.e.ok ? "Approved" : "Rejected", ms: 1900}, r.e.ok ? TONE.good : TONE.evil), (ids.length * 90 + (ids.length ? 5000 : 1200)) / 1000); ms = ids.length * 90 + (ids.length ? 5000 : 1200) + 2100;
     let streak = 0; for (let i = S.hist.indexOf(r.e); i >= 0 && !S.hist[i].ok; i--) streak++;
     if (streak === 4){ const d = (ids.length * 90 + 500) / 1000; FX.storm(d); ms += 1800; node.append(h("p", {class: "late epic", style: "animation-delay:" + (d * 1000 + 300) + "ms"}, "The sky darkens. The next team rides without a vote.")); }
   } else if (r.t === "quest"){ const k = r.e.team.length, cards = shuffle(Array.from({length: k}, (_, i) => i < r.e.fails));
@@ -1415,7 +1423,7 @@ $("#fbBtn").onclick = () => {
   const code = decodeURIComponent(location.hash.slice(1)).toUpperCase().replace(/[^A-Z0-9]/g, "");
   if (code.length === 5 && BROKERS[code.slice(-1)]){
     $("#joinBtn").hidden = false; $("#joinBtn").textContent = "Join table " + code; $("#joinBtn").onclick = () => enter(code, false);
-    $("#createBtn").className = "btn"; $("#orRow").hidden = true; $("#codeRow").hidden = true;
+    $("#createBtn").className = "btn"; $("#orRow").textContent = "or join a different table by code";
   }
   $("#createBtn").onclick = () => enter(null, true);
   $("#codeJoin").onclick = () => enter($("#codeIn").value, false);
